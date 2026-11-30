@@ -22,7 +22,7 @@
                 if (type == PokemonType.NONE) continue;
                 yield return new KeyItem()
                 {
-                    Name = GetName(type, "Shard"),
+                    Name = $"{type} Shard",
                     CramType = type,
                     _description = $"Can be used to craft Jewelry."
                 };

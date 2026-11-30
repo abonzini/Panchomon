@@ -1,4 +1,6 @@
-﻿namespace Gameplay.GameplayElements
+﻿using Utilities;
+
+namespace Gameplay.GameplayElements
 {
     public class HeldItem : GameplayElement
     {
@@ -47,6 +49,7 @@
                 PokemonType.DRAGON => "Haban",
                 PokemonType.DARK => "Colbur",
                 PokemonType.FAIRY => "Roseli",
+                PokemonType.NONE => GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING,
                 _ => throw new Exception("Invalid pokemon type")
             };
             berryName += " Berry";
@@ -74,6 +77,7 @@
                 PokemonType.DRAGON => "Dragon Fang",
                 PokemonType.DARK => "Black Glasses",
                 PokemonType.FAIRY => "Fairy Feather",
+                PokemonType.NONE => GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING + "Boosting Item",
                 _ => throw new Exception("Invalid pokemon type")
             };
         }
@@ -83,35 +87,34 @@
             // Type-repeated items
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new HeldItem()
                 {
                     Name = GetResistBerryOfType(type),
                     CramType = type,
-                    _description = $"Halves the damage of the first {type}-type move that strikes this Pokemon in a battle.",
+                    _description = $"Halves the damage of the first {typeString}-type move that strikes this Pokemon in a battle.",
                     _isUsefulHook = ResistBerryEvaluation
                 };
             }
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new HeldItem()
                 {
-                    Name = GetName(type, "Gem"),
+                    Name = $"{typeString} Gem",
                     CramType = type,
-                    _description = $"The first {type}-type move used by this Pokemon in battle will have its power boosted by 50%.",
+                    _description = $"The first {typeString}-type move used by this Pokemon in battle will have its power boosted by 50%.",
                     _isUsefulHook = DamageTypeBoostEvaluation,
                 };
             }
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
-
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new HeldItem()
                 {
                     Name = GetBoostingItemName(type),
                     CramType = type,
-                    _description = $"Boosts the power of {type}-type moves by 20%.",
+                    _description = $"Boosts the power of {typeString}-type moves by 20%.",
                     _isUsefulHook = DamageTypeBoostEvaluation,
                 };
             }

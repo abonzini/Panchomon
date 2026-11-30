@@ -31,6 +31,7 @@ namespace Gameplay.GameplayElements
                 PokemonType.DRAGON => "Draco",
                 PokemonType.DARK => "Dread",
                 PokemonType.FAIRY => "Pixie",
+                PokemonType.NONE => GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING,
                 _ => "Unknown"
             };
             name += " Plate";
@@ -41,7 +42,7 @@ namespace Gameplay.GameplayElements
             Console.WriteLine("Getting all Evo Plates");
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new EvoPlate()
                 {
                     Name = GetEvoPlateOfType(type),

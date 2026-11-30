@@ -31,6 +31,7 @@ namespace Gameplay.GameplayElements
                 PokemonType.DRAGON => "Royal",
                 PokemonType.DARK => "Black",
                 PokemonType.FAIRY => "Rainbow",
+                PokemonType.NONE => GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING,
                 _ => throw new Exception("Invalid pokemon type")
             };
             berryName += " Berry";
@@ -41,12 +42,12 @@ namespace Gameplay.GameplayElements
             Console.WriteLine("Getting all Gummies");
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new Gummy()
                 {
                     Name = GetGummyOfType(type),
                     Type = type,
-                    _description = $"A {GeneralUtilities.ApaCapitalize(type.ToString())}-type gummy."
+                    _description = $"A {typeString}-type gummy."
                 };
             }
         }

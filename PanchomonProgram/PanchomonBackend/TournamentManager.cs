@@ -252,6 +252,7 @@ namespace PanchomonBackend
                     MaxMonsInField = GameplayElementsContainer.DEFAULT_BATTLE_NMONS,
                 };
                 nextTrainerInstance.PokemonInTeam = [.. nextTrainerEntity.Pokemon.Select(p => new PokemonInstance(nextTrainerInstance, p, new Random(pokemonRng.Next()))).Take(GameplayElementsContainer.DEFAULT_BATTLE_NMONS)];
+                nextTrainerEntity.EquippedJewelry?.ApplyStatBoosts(nextTrainerInstance); // Apply jewelry boosts to instance if exist
                 _participants.Add(nextTrainerInstance);
             }
             // This trainer list should be aligned with the seed one and never shuffled again

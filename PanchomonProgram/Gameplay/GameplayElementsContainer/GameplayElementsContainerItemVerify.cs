@@ -70,7 +70,7 @@ namespace Gameplay.GameplayElementsContainer
             switch (GetItemType(prizeName))
             {
                 case ItemType.IMP:
-                    int impMultiplier = (trainer.EquippedJewelry?.Name == "Amulet Coin") ? AMULET_COIN_IMP_MULT : 1;
+                    int impMultiplier = (trainer.EquippedJewelry != null) ? trainer.EquippedJewelry.GetImpMultiplier() : 1;
                     auxCount = trainer.Imp += impMultiplier * count * int.Parse(prizeName.ToLower().Split("imp")[0]);
                     break;
                 case ItemType.ESSENCE:

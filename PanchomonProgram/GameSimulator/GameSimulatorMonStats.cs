@@ -6,18 +6,6 @@ namespace GameSimulator
     public partial class GameSimulator
     {
         /// <summary>
-        /// All the stats
-        /// </summary>
-        enum MonStat
-        {
-            HP = 0,
-            ATK = 1,
-            DEF = 2,
-            SPATK = 3,
-            SPDEF = 4,
-            SPEED = 5
-        }
-        /// <summary>
         /// Gets the index of a stat
         /// </summary>
         /// <param name="stat">Which stat</param>

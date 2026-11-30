@@ -123,7 +123,7 @@ namespace Gameplay.GameplayElementsContainer
                 if (mon.HeldItem == null && GeneralUtilities.GetRandomBool(powerLevel, rng)) // Do i equip random item?
                 {
                     // Check all potential equips
-                    List<string> potentialEquips = GeneralUtilities.GetRandomBool(0.8, rng) ? [.. mon.Species.Types.Select(t => GameplayElement.GetName(t, "Gem"))] : [.. mon.Species.Types.Select(HeldItem.GetBoostingItemName)];
+                    List<string> potentialEquips = GeneralUtilities.GetRandomBool(0.8, rng) ? [.. mon.Species.Types.Select(t => $"{t} Gem")] : [.. mon.Species.Types.Select(HeldItem.GetBoostingItemName)];
                     mon.HeldItem = GeneralUtilities.GetRandomPick([.. potentialEquips.Select(e => HeldItems[e]).Where(i => i.IsUseful(mon))], rng); // Equip an useful one, if any
                 }
             }

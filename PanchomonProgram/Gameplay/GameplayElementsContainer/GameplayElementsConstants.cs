@@ -2,6 +2,8 @@
 {
     public partial class GameplayElementsContainer
     {
+        // Formatting and names
+        public const string GENERIC_TYPE_STRING = "<Type>";
         // General gameplay stuff
         public const int NUM_BATTLE_MOVES = 4; /// Each mon will have 4 moves at most
         // General teambuild things

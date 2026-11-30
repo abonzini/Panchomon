@@ -10,10 +10,10 @@ namespace Gameplay.GameplayElements
             Console.WriteLine("Getting all Essences");
             foreach (PokemonType type in Enum.GetValues<PokemonType>())
             {
-                if (type == PokemonType.NONE) continue;
+                string typeString = (type == PokemonType.NONE) ? GameplayElementsContainer.GameplayElementsContainer.GENERIC_TYPE_STRING : GeneralUtilities.ApaCapitalize(type.ToString());
                 yield return new Essence()
                 {
-                    Name = GetName(type, "Essence"),
+                    Name = $"{typeString} Essence",
                     Type = type,
                     _description = $"A {GeneralUtilities.ApaCapitalize(type.ToString())}-type essence."
                 };

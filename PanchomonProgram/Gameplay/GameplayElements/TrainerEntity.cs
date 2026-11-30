@@ -138,7 +138,19 @@ namespace Gameplay.GameplayElements
         {
             if (!Pokemon.Contains(monToEvolve)) throw new Exception("The trainer doesn't own this Pokemon!");
             PokemonSpecies chosenEvo = GeneralUtilities.GetRandomPick([.. monToEvolve.Species.Evos.Where(e => e.Types.Contains(plateUsed.Type))], rng); // Gets the potential evos and chooses one of them
-            // Do abilities now. The issue with abilities is that sometimes mons abilities will switch on evo and sometimes from many->1 or whatever so I make a list
+            // The issue with moves is that the mon can gain lose or switch stabs and want to keep it fair, while not modifying other useful stuff
+            Move stab = monToEvolve.Moves[0]; // First move was a stab
+            if (!chosenEvo.Types.Contains(stab.Type)) // Need to redo stab!!
+            {
+                // Copy of stab algorithm bc I'm lazy
+                List<Move> availableMoves = [.. chosenEvo.Moveset];
+                availableMoves.Remove(monToEvolve.Moves[1]); // Remove move 2
+                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.DamageType == DamageType.DAMAGE_FORMULA && chosenEvo.Types.Contains(m.Type))];
+                if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)];
+                if (filteredMoves.Count == 0) filteredMoves = availableMoves;
+                monToEvolve.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng);
+            }
+            // The issue with abilities is that sometimes mons abilities will switch on evo and sometimes from many->1 or whatever so I make a list
             List<Ability> abiltiesOnlyInPrevo = [.. monToEvolve.Species.Abilities.Where(a => !chosenEvo.Abilities.Contains(a))];
             List<Ability> abiltiesOnlyInEvo = [.. chosenEvo.Abilities.Where(a => !monToEvolve.Species.Abilities.Contains(a))];
             GeneralUtilities.ShuffleList(abiltiesOnlyInEvo, rng); // Shuffle it a bit in case there's many new ones
@@ -150,7 +162,7 @@ namespace Gameplay.GameplayElements
             for (int i = 0; i < monToEvolve.Abilities.Length; i++) // Go one by one in abilities and set them
             {
                 Ability nextAbility = monToEvolve.Abilities[i];
-                if (abiltiesOnlyInPrevo.Contains(nextAbility)) // This ability needs to be removed as it was only in the prevo
+                if (nextAbility == null || abiltiesOnlyInPrevo.Contains(nextAbility)) // This ability needs to be or added as it was only in the prevo
                 {
                     if (abiltiesOnlyInEvo.Count > evoI) // Can add a new one!
                     {

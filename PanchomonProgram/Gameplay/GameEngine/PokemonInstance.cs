@@ -4,6 +4,18 @@ using Utilities;
 namespace Gameplay.GameEngine
 {
     /// <summary>
+    /// All the stats
+    /// </summary>
+    public enum MonStat
+    {
+        HP = 0,
+        ATK = 1,
+        DEF = 2,
+        SPATK = 3,
+        SPDEF = 4,
+        SPEED = 5
+    }
+    /// <summary>
     /// An instance of a pokemon in the simulator
     /// </summary>
     public class PokemonInstance : PhysicalInstance

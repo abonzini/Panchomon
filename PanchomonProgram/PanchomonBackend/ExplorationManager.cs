@@ -132,6 +132,8 @@ namespace PanchomonBackend
                 double randomFloat = min + ((max - min) * Rng.NextDouble());
                 additionalStatMult += randomFloat;
             }
+            // Also at this point, add the jewelry mods which are multiplicative too
+            TrainerInstance.AssociatedEntity.EquippedJewelry?.ApplyStatBoosts(TrainerInstance);
             return additionalStatMult;
         }
         /// <summary>
@@ -493,7 +495,15 @@ namespace PanchomonBackend
                                 PokemonSpecies chosenEvo = GeneralUtilities.GetRandomPick(validEvos, _context.Rng); // Get a random one
                                 EvoPlate usedPlate = GeneralUtilities.GetRandomPick([.. _context.TrainerInstance.AssociatedEntity.EvoPlates.Keys.Where(p => chosenEvo.Types.Contains(p.Type))], _context.Rng); // Get a random plate needed
                                 _context.TrainerInstance.AssociatedEntity.EvolveProcess(mon.AssociatedEntity, usedPlate, _context.Rng); // Atp this mon should have evolved
-                                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"{preName} has evolved into {mon.Name} using the {usedPlate.Name}!")); // TODO: Also animation later on ig
+                                // Issue is, that now the mon instance needs updating depending on stab or ability so may aswell reroll
+                                int instanceIndex = _context.TrainerInstance.PokemonInTeam.IndexOf(mon); // Will be replaced, index is of trainer's mons not the foreach filter'd copy
+                                PokemonInstance newMon = new PokemonInstance(_context.TrainerInstance, mon.AssociatedEntity, _context.Rng)
+                                {
+                                    HpPercent = mon.HpPercent,
+                                    StatusConditions = mon.StatusConditions,
+                                }; // Mon will be rerolled but idc. Also needs to inherit the ongoing damage
+                                _context.TrainerInstance.PokemonInTeam[instanceIndex] = newMon; // Replace
+                                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"{preName} has evolved into {newMon.Name} using the {usedPlate.Name}!")); // TODO: Also animation later on ig
                             }
                         }
                         Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.EncounterSuccessString)); // TODO: Also animation later on ig
