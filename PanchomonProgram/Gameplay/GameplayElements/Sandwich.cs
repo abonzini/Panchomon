@@ -22,35 +22,33 @@
         public int Duration = 0;
         public SandwichEffectType Effect = SandwichEffectType.NONE;
         public PokemonType CramType = PokemonType.NONE;
+        static public IEnumerable<Sandwich> GetBlankSandwiches()
+        {
+            foreach (SandwichEffectType type in Enum.GetValues<SandwichEffectType>())
+            {
+                if (type == SandwichEffectType.NONE) continue;
+                yield return Parse(GetNameByEffect(type, 0, 0)); // Base sandwich for glossary assemble
+            }
+        }
         public override string GetDescription()
         {
-            string result = "";
-            switch (Effect)
+            string result = Effect switch
             {
-                case SandwichEffectType.ENEMY_NUMBER:
-                    result += "Increases the number of wild Pokemon in battles (and therefore the chance of getting drop items).";
-                    break;
-                case SandwichEffectType.POST_HEALING:
-                    result += "Heals your Pokemon at the end of every battle.";
-                    break;
-                case SandwichEffectType.ITEM_DROP:
-                    result += "When you get items after a battle, you get more.";
-                    break;
-                case SandwichEffectType.STAT_MULT:
-                    result += "Increases the stat multiplier of your Pokemon during battles.";
-                    break;
-                case SandwichEffectType.SHINY_CHANCE:
-                    result += "Increases the chance of finding Shiny Pokemon.";
-                    break;
-                case SandwichEffectType.NONE:
-                default:
-                    return "";
-            }
+                SandwichEffectType.ENEMY_NUMBER => "Increases the number of wild Pokemon in battles (and therefore the chance of getting dropped items).",
+                SandwichEffectType.POST_HEALING => "Heals your Pokemon at the end of every battle.",
+                SandwichEffectType.ITEM_DROP => "When you get items after a battle, you get more.",
+                SandwichEffectType.STAT_MULT => "Increases the stat multiplier of your Pokemon during battles.",
+                SandwichEffectType.SHINY_CHANCE => "Increases the chance of finding Shiny Pokemon.",
+                _ => throw new Exception("Sandwich effect not implemented")
+            };
             if (Level > 1)
             {
                 result += $" Effect is x{Level} times stronger.";
             }
-            result += $" Lasts for {Duration} turns.";
+            if (Duration > 0)
+            {
+                result += $" {Duration} uses.";
+            }
             return result;
         }
         // Generator
@@ -65,24 +63,30 @@
                 SandwichEffectType.STAT_MULT => STAT_MULT_FLAVOUR,
                 _ => throw new Exception("Not a recognized sandwich type")
             };
-            sandwichName += " ";
-            while (lvl > 0)
+            if (lvl > 0)
             {
-                if (lvl >= 10) { sandwichName += "X"; lvl -= 10; }
-                else if (lvl == 9) { sandwichName += "IX"; lvl -= 9; }
-                else if (lvl >= 5) { sandwichName += "V"; lvl -= 5; }
-                else if (lvl == 4) { sandwichName += "IV"; lvl -= 4; }
-                else { sandwichName += "I"; lvl--; }
+                sandwichName += " ";
+                while (lvl > 0)
+                {
+                    if (lvl >= 10) { sandwichName += "X"; lvl -= 10; }
+                    else if (lvl == 9) { sandwichName += "IX"; lvl -= 9; }
+                    else if (lvl >= 5) { sandwichName += "V"; lvl -= 5; }
+                    else if (lvl == 4) { sandwichName += "IV"; lvl -= 4; }
+                    else { sandwichName += "I"; lvl--; }
+                }
             }
-            sandwichName += " " + duration switch
+            if (duration > 0)
             {
-                1 => "Single",
-                2 => "Double",
-                3 => "Triple",
-                4 => "Quadruple",
-                5 => "Quintuple",
-                _ => throw new Exception($"Unhandled sandwich duration {duration}")
-            };
+                sandwichName += " " + duration switch
+                {
+                    1 => "Single",
+                    2 => "Double",
+                    3 => "Triple",
+                    4 => "Quadruple",
+                    5 => "Quintuple",
+                    _ => throw new Exception($"Unhandled sandwich duration {duration}")
+                };
+            }
             sandwichName += " Sandwich";
             return sandwichName; // Return this name to be called
         }
@@ -99,9 +103,7 @@
                 Name = sandwichName
             };
             string[] nameParts = sandwichName.Split(' ');
-            if (nameParts.Length != 4) throw new Exception("Sandwich name doesn't contain 4 words");
-            if (nameParts[3] != "Sandwich") throw new Exception("4th word isn't sandwich!");
-            // Checks boost type
+            if (nameParts.Last() != "Sandwich") throw new Exception("Last word isn't sandwich!");
             resultingSandwich.Effect = nameParts[0] switch
             {
                 ENEMY_NUMBER_FLAVOUR => SandwichEffectType.ENEMY_NUMBER,
@@ -111,42 +113,54 @@
                 STAT_MULT_FLAVOUR => SandwichEffectType.STAT_MULT,
                 _ => throw new Exception($"Sandwich flavour {nameParts[0]} not implemented"),
             };
-            resultingSandwich.CramType = nameParts[0] switch
+            if (nameParts.Length == 2)
             {
-                ENEMY_NUMBER_FLAVOUR => PokemonType.BUG,
-                ITEM_DROP_FLAVOUR => PokemonType.GRASS,
-                SHINY_CHANCE_FLAVOUR => PokemonType.ROCK,
-                POST_HEALING_FLAVOUR => PokemonType.DARK,
-                STAT_MULT_FLAVOUR => PokemonType.FIRE,
-                _ => throw new Exception($"Sandwich flavour {nameParts[0]} not implemented"),
-            };
-            // Check level (roman numeral calculator lmao)
-            resultingSandwich.Level = 0;
-            char prevLetter = ' ';
-            foreach (char letter in nameParts[1])
-            {
-                resultingSandwich.Level += letter switch
-                {
-                    'I' => 1,
-                    'V' => 5,
-                    'X' => 10,
-                    _ => throw new Exception($"Unrecognised roman numeral {letter}")
-                };
-                if (letter != prevLetter && prevLetter == 'I') // In the case I'm subtracting ones
-                {
-                    resultingSandwich.Level -= 2; // Remove the I and the number from the current letter, e.g. IX is 9 not 11
-                }
+                // Generic sandwich so everything else remains 0
             }
-            // Finally, check duration/chaos
-            resultingSandwich.Duration = nameParts[2] switch
+            else if (nameParts.Length == 4)
             {
-                "Single" => 1,
-                "Double" => 2,
-                "Triple" => 3,
-                "Quadruple" => 4,
-                "Quintuple" => 5,
-                _ => throw new Exception($"Unrecognized duration {nameParts[2]}")
-            };
+                // Checks boost type
+                resultingSandwich.CramType = nameParts[0] switch
+                {
+                    ENEMY_NUMBER_FLAVOUR => PokemonType.BUG,
+                    ITEM_DROP_FLAVOUR => PokemonType.GRASS,
+                    SHINY_CHANCE_FLAVOUR => PokemonType.ROCK,
+                    POST_HEALING_FLAVOUR => PokemonType.DARK,
+                    STAT_MULT_FLAVOUR => PokemonType.FIRE,
+                    _ => throw new Exception($"Sandwich flavour {nameParts[0]} not implemented"),
+                };
+                // Check level (roman numeral calculator lmao)
+                resultingSandwich.Level = 0;
+                char prevLetter = ' ';
+                foreach (char letter in nameParts[1])
+                {
+                    resultingSandwich.Level += letter switch
+                    {
+                        'I' => 1,
+                        'V' => 5,
+                        'X' => 10,
+                        _ => throw new Exception($"Unrecognised roman numeral {letter}")
+                    };
+                    if (letter != prevLetter && prevLetter == 'I') // In the case I'm subtracting ones
+                    {
+                        resultingSandwich.Level -= 2; // Remove the I and the number from the current letter, e.g. IX is 9 not 11
+                    }
+                }
+                // Finally, check duration/chaos
+                resultingSandwich.Duration = nameParts[2] switch
+                {
+                    "Single" => 1,
+                    "Double" => 2,
+                    "Triple" => 3,
+                    "Quadruple" => 4,
+                    "Quintuple" => 5,
+                    _ => throw new Exception($"Unrecognized duration {nameParts[2]}")
+                };
+            }
+            else
+            {
+                throw new Exception($"Invalid sandwich name {sandwichName}");
+            }
             // Sandwich finished parsing
             return resultingSandwich;
         }

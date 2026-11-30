@@ -27,6 +27,10 @@ namespace PanchomonBackend
             GameplayElementsContainer.GlobalData.Natures.ToList().ForEach(x => glossary[x.Key] = x.Value.GetDescription());
             GameplayElementsContainer.GlobalData.PokeBalls.ToList().ForEach(x => glossary[x.Key] = x.Value.GetDescription());
             GameplayElementsContainer.GlobalData.SandwichLookup.ToList().ForEach(x => glossary[x.Key] = x.Value.GetDescription());
+            foreach (Sandwich generic in Sandwich.GetBlankSandwiches()) // Also add generic sandwiches for shop glossary
+            {
+                glossary[generic.Name] = generic.GetDescription();
+            }
             // Only put the box mons that are still boxed
             foreach (KeyValuePair<string, PokemonEntity> boxedMonKvp in GameplayElementsContainer.GlobalData.BoxedMons)
             {
