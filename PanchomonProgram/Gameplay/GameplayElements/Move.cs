@@ -15,24 +15,32 @@ namespace Gameplay.GameplayElements
         EXACT, // Exact damage to HP, replaces the damage formula and mults and subtracts directly from HP
         PROPORTIONAL // A proportion of HP before mult in percent (e.g. nature madness doing 50%, formula is Hp * Bp / 100)
     }
-    public enum TargetingMode
+    public enum TargetingLocation
     {
-        NONE, // Move doesn't target, can be used immediately
-        TILES, // Move targets tiles in front and side of the caster, can be many tiles, while they all apply simultaneously. Direction is always the caster's no matter the tile
+        ANYWHERE, // Move can be used anywhere, move is independent of the location
+        CASTER_ORIGIN, // Move targets tiles in front and side of the caster, can be many tiles, while they all apply simultaneously. Direction is always the caster's no matter the tile
         STRAIGHT_LINE, // Move targets a line projected from a start tile relative in orientation to front of caster
         RANGED_LINE, // Move targets a line but which is free to move within a range and not limited to the 8 cardinal directions
+    }
+    public enum MoveTarget
+    {
+        SELF,
+        ENEMIES,
+        ALLIES,
+        OBJECTS
     }
     /// <summary>
     /// Defines how a move is targeted, the amount of estimated bp when this mode is used
     /// </summary>
     public class MoveTargetingMode // The default is the most common type, a forward instant tile
     {
-        public TargetingMode Mode = TargetingMode.NONE;
-        public int MinRange = 0; // These only apply for the targeting modes that don't involve absolute positions (i.e lines)
-        public int MaxRange = 0;
-        public List<(int, int)> TilesAffected; // This is relative to forward, backwards, etc relative to where unit is facing, first forward then lateral with + being right of
-        public List<int> Bpmod; // How much of the Bp this tile applies, in order to calculate (max) damage
-        public bool TargetsEnemy = true; // Will get the target from here, either enemy or ally (moves that may hit both will have different target modes to choose properly)
+        public MoveTarget Target = MoveTarget.SELF;
+        public TargetingLocation Mode = TargetingLocation.ANYWHERE;
+        public int MinRange = 0; // These only apply for the targeting modes that don't involve absolute positions (i.e lines or w/e)
+        public int MaxRange = 5000; // Arbitrarily large, i.e. infinite range but dont use maxvalue!!!!
+        public List<(int, int)> TilesAffected; // This is relative to forward, backwards, etc relative to where user is (tiles) or the target (in other projectiles), first forward then lateral with + being right of
+        public List<double> BpApplied; // How much of the Bp this tile applies, in order to calculate (max) damage
+        public bool AppliesKnockback = false; // Moves that apply knockback have an extra step where they check if potentially can do extra damage (bonus/penalty)
         // Space for additional conditions if needed
     }
     public class Move : GameplayElement
@@ -41,10 +49,10 @@ namespace Gameplay.GameplayElements
         static readonly MoveTargetingMode _noTargetMode = new MoveTargetingMode(); // Nothing targeted, nothing to do
         static readonly MoveTargetingMode _basicTargetingMode = new MoveTargetingMode() // This is the basic kind where mon just hits forward
         {
-            Mode = TargetingMode.TILES,
+            Mode = TargetingLocation.CASTER_ORIGIN,
             TilesAffected = [(1, 0)],
-            Bpmod = [1],
-            TargetsEnemy = true
+            BpApplied = [1],
+            Target = MoveTarget.ENEMIES
         };
         // Properties
         public PokemonType Type = PokemonType.NONE;

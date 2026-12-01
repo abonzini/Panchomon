@@ -18,37 +18,43 @@
             {
                 Name = "Paradox Table",
                 _description = "Table seen in Paradox venue.",
-                DebugChar = 'P'
+                DebugChar = 'P',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Stool",
                 _description = "Chair seen in Paradox venue.",
-                DebugChar = ','
+                DebugChar = ',',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Short Plant",
                 _description = "Small plant/fern.",
-                DebugChar = 'y'
+                DebugChar = 'y',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Tall Plant",
                 _description = "Tall plant.",
-                DebugChar = 'Y'
+                DebugChar = 'Y',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Piled Boxes",
                 _description = "Pile of boxes in japanese workspace.",
-                DebugChar = '▢'
+                DebugChar = '▢',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Piled Books",
                 _description = "Pile of books in the floor.",
-                DebugChar = '≡'
+                DebugChar = '≡',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
@@ -72,7 +78,8 @@
             {
                 Name = "Office Chair",
                 _description = "An office chair to be paired with a pc.",
-                DebugChar = '▪'
+                DebugChar = '▪',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
@@ -84,7 +91,8 @@
             {
                 Name = "Table",
                 _description = "Table for dinner.",
-                DebugChar = '╤'
+                DebugChar = '╤',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
@@ -102,19 +110,22 @@
             {
                 Name = "Student Desk",
                 _description = "Desk + Chair combo for students.",
-                DebugChar = '╤'
+                DebugChar = '╤',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Trash Can",
                 _description = "Typical Pokemon trash can.",
-                DebugChar = '◎'
+                DebugChar = '◎',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {
                 Name = "Power Plant Barrel",
                 _description = "Barrel found in power plant inspired by FRLG power plant's barrel.",
-                DebugChar = '◉'
+                DebugChar = '◉',
+                Immovable = false
             };
             yield return new PhysicalObject()
             {

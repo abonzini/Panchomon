@@ -25,7 +25,7 @@ namespace Gameplay.GameEngine
         public double HpPercent = 1;
         public Dictionary<StatusCondition, int> StatusConditions = [];
         public bool IsBoss = false;
-        public double[] FixedStatMult = [1, 1, 1, 1, 1, 1];
+        public double[] StatMult = [1, 1, 1, 1, 1, 1];
         public List<Move> ActiveMoves = [];
         public List<Ability> ActiveAbilities = new List<Ability>();
         public HeldItem ActiveHeldItem = null;

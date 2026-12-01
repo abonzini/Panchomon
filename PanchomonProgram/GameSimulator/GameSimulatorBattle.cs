@@ -8,6 +8,7 @@ namespace GameSimulator
     public partial class GameSimulator
     {
         List<PokemonInstance> _ingameMonInstances = [];
+        List<PhysicalInstance> _otherInstances = [];
         StatusCondition _sleepStatus;
         /// <summary>
         /// Performs the battle simulation
@@ -16,6 +17,19 @@ namespace GameSimulator
         Side SimulateBattle()
         {
             _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
+            // Init all objects
+            foreach ((int x, int y) in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()))
+            {
+                Tile tile = GetTileIfValid(x, y);
+                if (tile != null && tile.Occupier != null) // If there's an object in this tile
+                {
+                    tile.Occupier.Sm = new InstanceStateMachine() // Init state but in none state since all these objects are not moving or anything
+                    {
+                        State = InstanceState.NONE
+                    };
+                    _otherInstances.Add(tile.Occupier);
+                }
+            }
             // Init all mons in the field
             if (!RefreshAllTrainers()) throw new Exception("Game was over before it even began!");
             bool battleFinished = false;
@@ -30,7 +44,10 @@ namespace GameSimulator
                     nextTimeDelta = Math.Min(nextTimeDelta, UpdateState(nextMon, thisDelta)); // Calculate which delta to do next
                 }
                 // Then update all everything else (projectiles, weather entities, etc)
-                // TODO, no dict yet...
+                foreach (PhysicalInstance nextInstance in _otherInstances)
+                {
+                    nextTimeDelta = Math.Min(nextTimeDelta, UpdateState(nextInstance, thisDelta));
+                }
                 // After all objects resolved, next pass involves checking if any mon still alive, check if game ends, etc
                 bool monAmountReduced = false;
                 for (int i = 0; i < _ingameMonInstances.Count; i++)
@@ -50,7 +67,7 @@ namespace GameSimulator
                 if (monAmountReduced) battleFinished |= RefreshAllTrainers(); // If battle ongoing, then do a check for all trainers to make sure all have the correct amount, and check if any team has lost
             }
             // Return the winner (TODO)
-            return Side.FIELD;
+            return _activeTrainers.Select(t => t.Team).Distinct().FirstOrDefault(); // Return the first (maybe unique) side still remaining
         }
         #region Init/Refresh
         /// <summary>
@@ -216,6 +233,7 @@ namespace GameSimulator
                 instance.Sm.StepPercentage += updateDelta * instance.Sm.StepParam; // Speed times time is the distance it made
                 if (instance.Sm.StepPercentage > 1)
                 {
+
                     // TODO perform step (i.e. plan and queue the target step accordingly)
                     instance.Sm.StepPercentage -= 1; // Will do one step only. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
                 }
@@ -353,8 +371,9 @@ namespace GameSimulator
                         }
                     }
                     break;
-                case InstanceState.NONE: // Unrecognised or unimplemented states go here and will throw until i do something about them
-                default:
+                case InstanceState.NONE: // For inactive objects and the sort
+                    break; // Does nothing
+                default: // Unrecognised or unimplemented states go here and will throw until i do something about them
                     throw new Exception($"State {newState} not implemented");
             }
             return newState;

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Numerics;
 
 namespace Utilities
 {
@@ -24,18 +25,18 @@ namespace Utilities
         /// <param name="count">How many to add</param>
         /// <param name="maxKeys">How many uniquekeys this dict can have</param>
         /// <returns>The final count of the item</returns>
-        public static int AddtemToCountDictionary<T>(Dictionary<T, int> dict, T item, int count, int maxKeys = int.MaxValue)
+        public static N AddtemToCountDictionary<T, N>(Dictionary<T, N> dict, T item, N count, int maxKeys = int.MaxValue) where N : INumber<N>
         {
-            int itemCount = count;
+            N itemCount = count;
             if (!dict.TryAdd(item, count)) // Try to add if not exists already
             {
                 itemCount = dict[item];
                 itemCount += count;
                 dict[item] = itemCount;
-                if (itemCount <= 0) // Remove the item if negative
+                if (itemCount <= N.Zero) // Remove the item if negative
                 {
                     dict.Remove(item);
-                    itemCount = 0;
+                    itemCount = N.Zero;
                 }
             }
             else
@@ -43,7 +44,7 @@ namespace Utilities
                 if (dict.Count > maxKeys) // The addition of this item caused a key overflow
                 {
                     dict.Remove(item);
-                    itemCount = 0;
+                    itemCount = N.Zero;
                 }
             }
             return itemCount;

@@ -797,7 +797,7 @@ namespace PanchomonBackend
                     PokemonInstance nextMonInstance = new PokemonInstance(enemyTrainerInstance, enemyMon, _context.Rng);
                     if (enemy.ApplyDifficultyMods)
                     {
-                        nextMonInstance.FixedStatMult = [.. enemy.StatMult.Select(i => i * GetDifficultyStatMult())]; // Its stats do need to be multiplied depending on danger level and the event's mult
+                        nextMonInstance.StatMult = [.. enemy.StatMult.Select(i => i * GetDifficultyStatMult())]; // Its stats do need to be multiplied depending on danger level and the event's mult
                     }
                     enemyTrainerInstance.PokemonInTeam.Add(nextMonInstance);
                 }
@@ -955,9 +955,9 @@ namespace PanchomonBackend
         {
             foreach (PokemonInstance mon in _context.TrainerInstance.PokemonInTeam)
             {
-                for (int i = 0; i < mon.FixedStatMult.Length; i++)
+                for (int i = 0; i < mon.StatMult.Length; i++)
                 {
-                    mon.FixedStatMult[i] = _context.GetExtraStatMult();
+                    mon.StatMult[i] = _context.GetExtraStatMult();
                 }
             }
         }
@@ -968,9 +968,9 @@ namespace PanchomonBackend
         {
             foreach (PokemonInstance mon in _context.TrainerInstance.PokemonInTeam)
             {
-                for (int i = 0; i < mon.FixedStatMult.Length; i++)
+                for (int i = 0; i < mon.StatMult.Length; i++)
                 {
-                    mon.FixedStatMult[i] = 1;
+                    mon.StatMult[i] = 1;
                 }
                 double postBattleHealing = _context.GetExtraHealing();
                 if (postBattleHealing > 0)

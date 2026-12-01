@@ -79,10 +79,10 @@ TODO:
     - Rash:
         - PREP: Serious but movt speed is 1.5x
         - READY: If no target, will jump right to end phase
-    - Quiet:
-        - PREP: Serious but always stays MAX range + 1
-        - READY: Serious
     - Careful:
+        - PREP: Serious but plans to absolute maximum damage no matter what
+        - READY: Serious but plans to absolute maximum damage no matter what (even if they miss turn)
+    - Quiet:
         - PREP: Serious but avoids being close to walls/objects/enemies unless no other way, also avoids ground objects
         - READY: Serious, still avoids close tho unless no other choice
     - Modest:

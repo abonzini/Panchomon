@@ -25,7 +25,7 @@ namespace GameSimulator
             int idx = GetStatIndex(which);
             PokemonSpecies speciesToCheck = mon.SpeciesOverride ?? mon.AssociatedEntity.Species; // Get the override unless the mon is just normal base
             double baseStat = speciesToCheck.Stats[idx];
-            double statMult = mon.FixedStatMult[idx];
+            double statMult = mon.StatMult[idx];
             // Todo other potential mults here due to status etc
             double result = which switch
             {

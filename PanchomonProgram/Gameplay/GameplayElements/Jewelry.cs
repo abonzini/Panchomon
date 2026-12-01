@@ -40,9 +40,9 @@ namespace Gameplay.GameplayElements
                         int monNumber = trainer.PokemonInTeam.Where(p => p.AssociatedEntity.Species.Types.Contains(type)).Count(); // How many mons in the whole party, don't check living or dead
                         foreach (PokemonInstance mon in trainer.PokemonInTeam.Where(p => p.AssociatedEntity.Species.Types.Contains(type)))
                         {
-                            for (int i = 0; i < mon.FixedStatMult.Length; i++)
+                            for (int i = 0; i < mon.StatMult.Length; i++)
                             {
-                                mon.FixedStatMult[i] *= 1 + (0.05 * monNumber); // 5% per, total of 50% in extreme monotypes
+                                mon.StatMult[i] *= 1 + (0.05 * monNumber); // 5% per, total of 50% in extreme monotypes
                             }
                         }
                     }
@@ -56,11 +56,11 @@ namespace Gameplay.GameplayElements
                     {
                         foreach (PokemonInstance mon in trainer.PokemonInTeam.Where(p => p.AssociatedEntity.Species.Types.Contains(jewelry._jewelryAssociatedType)))
                         {
-                            for (int i = 0; i < mon.FixedStatMult.Length; i++)
+                            for (int i = 0; i < mon.StatMult.Length; i++)
                             {
                                 // Give 15% boosts
-                                mon.FixedStatMult[(int)MonStat.DEF] *= 1.15;
-                                mon.FixedStatMult[(int)MonStat.SPDEF] *= 1.15;
+                                mon.StatMult[(int)MonStat.DEF] *= 1.15;
+                                mon.StatMult[(int)MonStat.SPDEF] *= 1.15;
                             }
                         }
                     }
@@ -74,11 +74,11 @@ namespace Gameplay.GameplayElements
                     {
                         foreach (PokemonInstance mon in trainer.PokemonInTeam.Where(p => p.AssociatedEntity.Species.Types.Contains(jewelry._jewelryAssociatedType)))
                         {
-                            for (int i = 0; i < mon.FixedStatMult.Length; i++)
+                            for (int i = 0; i < mon.StatMult.Length; i++)
                             {
                                 // Give 15% boosts
-                                mon.FixedStatMult[(int)MonStat.ATK] *= 1.15;
-                                mon.FixedStatMult[(int)MonStat.SPATK] *= 1.15;
+                                mon.StatMult[(int)MonStat.ATK] *= 1.15;
+                                mon.StatMult[(int)MonStat.SPATK] *= 1.15;
                             }
                         }
                     }
