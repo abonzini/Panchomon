@@ -7,22 +7,22 @@ namespace GameSimulator
     {
         class RaycastParams
         {
-            public int L = int.MaxValue;
+            public int minL = 0; // Exclusive
+            public int maxL = int.MaxValue; // Inclusive
             public int Stride = 1;
             public Partition Bounds = null;
         }
         /// <summary>
         /// Returns all tiles walking from a coord (X,Y) in a specific direction, for targeting and stuff
         /// </summary>
-        /// <param name="x">X coord, wont be evaluated</param>
-        /// <param name="y">y coord, wont be evaluated</param>
+        /// <param name="start">coord of start, wont be evaluated</param>
         /// <param name="direction">Direction to follow</param>
         /// <param name="parameters">Raycast parameters if intending something more complex</param>
         /// <returns>Each tile in the path</returns>
-        IEnumerable<Tile> RaycastDirection(int x, int y, Direction direction, RaycastParams parameters = null)
+        IEnumerable<Tile> RaycastDirection(Vector2D start, Direction direction, RaycastParams parameters = null)
         {
             parameters ??= new RaycastParams(); // Basic ones if needed
-            (int incX, int incY) = GetLongDelta(direction);
+            Vector2D inc = GetLongDelta(direction);
             int minX = 0;
             int minY = 0;
             int maxX = _grid.GetLength(0);
@@ -35,37 +35,34 @@ namespace GameSimulator
                 maxX = parameters.Bounds.EndX + 1;
                 maxY = parameters.Bounds.EndY + 1;
             }
-            int i = x + (parameters.Stride * incX);
-            int j = y + (parameters.Stride * incY);
-            int l = parameters.Stride - 1;
-            while (i >= minX && i < maxX && j >= minY && j < maxY && l < parameters.L) // Iterate all tiles in that direction until EOB or max len
+            Vector2D nextTile = start + (parameters.minL * inc); // Pre-move to the min position
+            nextTile += (inc * parameters.Stride); // And then move to initial pos of raycast
+            int l = parameters.minL + parameters.Stride - 1;
+            while (nextTile.X >= minX && nextTile.X < maxX && nextTile.Y >= minY && nextTile.Y < maxY && l < parameters.maxL) // Iterate all tiles in that direction until EOB or max len
             {
-                if (_grid[i, j] == null) break;
-                yield return _grid[i, j];
+                Tile tile = GetTileIfValid(nextTile);
+                if (tile == null) break;
+                yield return tile;
                 l += parameters.Stride;
-                i += parameters.Stride * incX;
-                j += parameters.Stride * incY;
+                nextTile += parameters.Stride * inc;
             }
         }
         /// <summary>
         /// Returns all tiles walking from a coord (x0,y0) in a Bresenham-style line until reaching (xFinal, yFinal) or null on the way
         /// </summary>
-        /// <param name="x0"></param>
-        /// <param name="y0"></param>
-        /// <param name="xFinal"></param>
-        /// <param name="yFinal"></param>
+        /// <param name="start">Coord of starting tile (won't be returned)</param>
+        /// <param name="end">Coord of ending tile (will be returned)</param>
         /// <param name="parameters"></param>
         /// <returns></returns>
-        IEnumerable<Tile> RaycastLine(int x0, int y0, int xFinal, int yFinal, RaycastParams parameters = null)
+        IEnumerable<Tile> RaycastLine(Vector2D start, Vector2D end, RaycastParams parameters = null)
         {
             parameters ??= new RaycastParams(); // Basic ones if needed
             // Calculate line slope and stuff
-            int i = x0;
-            int j = y0;
-            int dx = Math.Abs(xFinal - x0);
-            int dy = Math.Abs(yFinal - y0);
-            int stepX = x0 < xFinal ? 1 : -1;
-            int stepY = y0 < yFinal ? 1 : -1;
+            Vector2D dVector = end - start;
+            int stepX = (dVector.X > 0) ? 1 : -1;
+            int stepY = (dVector.Y > 0) ? 1 : -1;
+            int dx = Math.Abs(dVector.X);
+            int dy = Math.Abs(dVector.Y);
             int err = dx - dy;
             // Bounds
             int minX = 0;
@@ -82,16 +79,18 @@ namespace GameSimulator
             }
             int strideCounter = 0;
             int l = 0;
-            while (i >= minX && i < maxX && j >= minY && j < maxY && l < parameters.L) // Iterate all tiles in that direction until EOB or max len
+            Vector2D nextTile = start;
+            while (nextTile.X >= minX && nextTile.X < maxX && nextTile.Y >= minY && nextTile.Y < maxY && l < parameters.maxL) // Iterate all tiles in that direction until EOB or max len
             {
-                strideCounter++;
-                if (strideCounter == parameters.Stride) // Time to register the next spot
+                if (l > parameters.minL) // If time to begin the raycast
                 {
-                    strideCounter %= parameters.Stride;
-                    if (_grid[i, j] == null) break; // If landed on a null place, then its time to stop the whole thing
-                    if (i != x0 || j != y0) // If not the initial tile
+                    strideCounter++;
+                    if (strideCounter == parameters.Stride) // Time to register the next spot
                     {
-                        yield return _grid[i, j];
+                        strideCounter %= parameters.Stride;
+                        Tile tile = GetTileIfValid(nextTile);
+                        if (tile == null) break; // If landed on a null place, then its time to stop the whole thing
+                        yield return tile; // Won't return the start tile because even when minL == 0 this isn't executed
                     }
                 }
                 l++;
@@ -100,27 +99,26 @@ namespace GameSimulator
                 if (e2 > -dy)
                 {
                     err -= dy;
-                    i += stepX;
+                    nextTile.X += stepX;
                 }
                 if (e2 < dx)
                 {
                     err += dx;
-                    j += stepY;
+                    nextTile.Y += stepY;
                 }
             }
         }
         /// <summary>
         /// Gets the direction corresponding to viewing a specific dx and dy
         /// </summary>
-        /// <param name="dx"></param>
-        /// <param name="dy"></param>
+        /// <param name="vector">Direction represented by a vector</param>
         /// <returns>Direction</returns>
-        Direction GetViewDirection(int dx, int dy)
+        static Direction GetViewDirection(Vector2D vector)
         {
-            if (dx == 0 && dy == 0)
+            if (vector.X == 0 && vector.Y == 0)
                 return Direction.NONE;
 
-            double angle = Math.Atan2(dy, dx) * (180.0 / Math.PI); // X+ right, Y+ down: 0 = Right, 90 = Down
+            double angle = Math.Atan2(vector.Y, vector.X) * (180.0 / Math.PI); // X+ right, Y+ down: 0 = Right, 90 = Down
 
             Direction dir;
             if (angle >= -22.5 && angle < 22.5) dir = Direction.E;
@@ -138,7 +136,7 @@ namespace GameSimulator
         /// </summary>
         /// <param name="direction">Direction to check</param>
         /// <returns>Longitude delta positive term (subtract for the other one)</returns>
-        (int, int) GetLongDelta(Direction direction)
+        static Vector2D GetLongDelta(Direction direction)
         {
             return direction switch
             {
@@ -158,7 +156,7 @@ namespace GameSimulator
         /// </summary>
         /// <param name="direction">Direction to check</param>
         /// <returns>Lateral delta positive term (subtract for the other one)</returns>
-        (int, int) GetLatDelta(Direction direction)
+        static Vector2D GetLatDelta(Direction direction)
         {
             return direction switch
             {
@@ -180,7 +178,7 @@ namespace GameSimulator
         /// <returns></returns>
         /// <exception cref="NotImplementedException"></exception>
         /// <exception cref="Exception"></exception>
-        Direction GetOppositeDirection(Direction direction)
+        static Direction GetOppositeDirection(Direction direction)
         {
             return direction switch
             {

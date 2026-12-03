@@ -60,7 +60,10 @@ namespace GameSimulator
             Console.BackgroundColor = ConsoleColor.Black;
             Console.ForegroundColor = ConsoleColor.White;
             Console.SetCursorPosition(0, ySize + 1);
-            Console.WriteLine(description);
+            if (!string.IsNullOrWhiteSpace(description))
+            {
+                Console.WriteLine($"[{_ellapsedTime:0.####}]" + description);
+            }
         }
     }
 }

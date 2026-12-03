@@ -9,6 +9,7 @@ namespace GameSimulator
         // State machine for simulation
         bool _newSim = true;
         Random _rng;
+        double _ellapsedTime = 0; // How much time total since sim, for debugging mostly but may also be able to set alarms?
         /// <summary>
         /// Simulates game, progresses internal state machine until game ends
         /// </summary>

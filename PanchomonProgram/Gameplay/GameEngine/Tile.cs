@@ -21,12 +21,10 @@ namespace Gameplay.GameEngine
         public Surface Surface = null;
         public TileEffect Effect = null;
         public PhysicalInstance Occupier = null;
-        public readonly int X; /// Its coords. Immutable
-        public readonly int Y;
-        public Tile(int x, int y)
+        public readonly Vector2D Coord;
+        public Tile(Vector2D coord)
         {
-            X = x;
-            Y = y;
+            Coord = coord;
         }
         /// <summary>
         /// Whether this surface can hinder movement, important when map generating in order to not put tiles that block the way passively or actively

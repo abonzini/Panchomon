@@ -69,7 +69,7 @@ namespace GameSimulator
         /// Returns all coords included in this square
         /// </summary>
         /// <returns></returns>
-        public IEnumerable<(int, int)> GetAllTileCoords()
+        public IEnumerable<Vector2D> GetAllTileCoords()
         {
             for (int i = BegX; i <= EndX; i++)
             {

@@ -9,18 +9,17 @@ namespace GameSimulator
     {
         List<PokemonInstance> _ingameMonInstances = [];
         List<PhysicalInstance> _otherInstances = [];
-        StatusCondition _sleepStatus;
+        StatusCondition _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
         /// <summary>
         /// Performs the battle simulation
         /// </summary>
         /// <returns>The winning team</returns>
         Side SimulateBattle()
         {
-            _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
             // Init all objects
-            foreach ((int x, int y) in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()))
+            foreach (Vector2D coord in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()))
             {
-                Tile tile = GetTileIfValid(x, y);
+                Tile tile = GetTileIfValid(coord);
                 if (tile != null && tile.Occupier != null) // If there's an object in this tile
                 {
                     tile.Occupier.Sm = new InstanceStateMachine() // Init state but in none state since all these objects are not moving or anything
@@ -36,6 +35,7 @@ namespace GameSimulator
             double nextTimeDelta = 0;
             while (!battleFinished)
             {
+                _ellapsedTime += nextTimeDelta; // Update clock
                 // Update all mons
                 double thisDelta = nextTimeDelta;
                 nextTimeDelta = float.MaxValue;
@@ -99,13 +99,13 @@ namespace GameSimulator
         bool UpdateTrainerMonsInField(TrainerInstance trainer)
         {
             int nMons = _ingameMonInstances.Where(p => p.AssociatedTrainer == trainer).Count(); // Check the already present mons in the field that are owned by this trainer
-            List<(int, int)> thisTrainersLaunchpad = GetLaunchpadValidCoords(trainer.Team, trainer.AutoDistributeMons);
+            List<Vector2D> thisTrainersLaunchpad = GetLaunchpadValidCoords(trainer.Team, trainer.AutoDistributeMons);
             while (nMons < trainer.MaxMonsInField) // If I can add more, I add
             {
                 PokemonInstance nextMon = PrepareTrainersNextMon(trainer);
                 if (nextMon != null) // If there's a valid mon to add, do so
                 {
-                    Tile validTile = thisTrainersLaunchpad.Select(l => GetTileIfValid(l.Item1, l.Item2)).Where(t => t != null && t.Occupier == null).FirstOrDefault(); // Gets the first unoccupied valid tile
+                    Tile validTile = thisTrainersLaunchpad.Select(l => GetTileIfValid(l)).Where(t => t != null && t.Occupier == null).FirstOrDefault(); // Gets the first unoccupied valid tile
                     if (validTile == null) throw new Exception("No more tile to place Pokemon, this should not happen!");
                     // Apply mon to tile and tile to mon
                     validTile.Occupier = nextMon;
@@ -161,10 +161,10 @@ namespace GameSimulator
         /// <param name="side">Which side to try</param>
         /// <param name="autoArrange">If it's arranged evenly and in a pretty manner or just go in order</param>
         /// <returns>A list of tiles to try to place someone</returns>
-        List<(int, int)> GetLaunchpadValidCoords(Side side, bool autoArrange)
+        List<Vector2D> GetLaunchpadValidCoords(Side side, bool autoArrange)
         {
             Partition teamsLaunchpad = _namedPartitions[side];
-            List<(int, int)> launchpadValidCoords = []; // Will check which are the valid tiles
+            List<Vector2D> launchpadValidCoords = []; // Will check which are the valid tiles
             // Super todo
             if (side == Side.BOTTOM || side == Side.TOP)
             {
@@ -190,10 +190,10 @@ namespace GameSimulator
             if (autoArrange) // Finally, if auto arranging, use my trademark (??) algorithm for evenly dividing and choosing the best next launchpad tile
             {
                 // No idea if this works for any number though...
-                List<(int, int)> arrangedCoords = [];
+                List<Vector2D> arrangedCoords = [];
                 for (int level = 0; arrangedCoords.Count < launchpadValidCoords.Count; level++) // Add each level in a bsp-ish way
                 {
-                    List<(int, int)> thisLevelList = [];
+                    List<Vector2D> thisLevelList = [];
                     int n = 1 << level;
                     int offset = (launchpadValidCoords.Count - 1) / (n << 1); // Offset is half of the current chunk
                     int step = (launchpadValidCoords.Count - 1) / n;
@@ -281,11 +281,6 @@ namespace GameSimulator
                         newState = InstanceState.START_PHASE;
                         PokemonInstance mon = (PokemonInstance)instance;
                         mon.NextMovePicker++;
-                        // Clean 1 stage of status effects
-                        foreach (StatusCondition status in mon.StatusConditions.Keys.Where(s => s != _sleepStatus))
-                        {
-                            GeneralUtilities.AddtemToCountDictionary(mon.StatusConditions, status, -1); // Remove 1 count of status
-                        }
                     }
                     break;
                 case InstanceState.PREPARATION:
@@ -330,7 +325,7 @@ namespace GameSimulator
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         // TODO Perform knockback step, if crashed here, also notify
                         instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
-                        if (instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) && remainingKb == 0) // Restore if reached end or for some reason there's no more kb
+                        if (!instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Restoration like when flinching
                             newState = instance.Sm.InterruptedState;
@@ -365,7 +360,7 @@ namespace GameSimulator
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         // TODO Perform step, if crashed here, also notify etc
                         instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
-                        if (instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) && remainingKb == 0) // Restore if reached end or for some reason there's no more kb
+                        if (!instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingMvt) || remainingMvt == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Notify end of state, otherwise this is an infinite loop
                         }

@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using Gameplay.GameEngine;
+using System.Text;
 using Utilities;
 
 namespace Gameplay.GameplayElements
@@ -38,7 +39,7 @@ namespace Gameplay.GameplayElements
         public TargetingLocation Mode = TargetingLocation.ANYWHERE;
         public int MinRange = 0; // These only apply for the targeting modes that don't involve absolute positions (i.e lines or w/e)
         public int MaxRange = 5000; // Arbitrarily large, i.e. infinite range but dont use maxvalue!!!!
-        public List<(int, int)> TilesAffected; // This is relative to forward, backwards, etc relative to where user is (tiles) or the target (in other projectiles), first forward then lateral with + being right of
+        public List<Vector2D> TilesAffected; // This is relative to forward, backwards, etc relative to where user is (tiles) or the target (in other projectiles), first forward then lateral with + being right of
         public List<double> BpApplied; // How much of the Bp this tile applies, in order to calculate (max) damage
         public bool AppliesKnockback = false; // Moves that apply knockback have an extra step where they check if potentially can do extra damage (bonus/penalty)
         // Space for additional conditions if needed

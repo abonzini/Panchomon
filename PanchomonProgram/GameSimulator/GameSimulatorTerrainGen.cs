@@ -22,15 +22,14 @@ namespace GameSimulator
         /// <summary>
         /// Gets a tile of grid, null if tile doesn't exist or OOB
         /// </summary>
-        /// <param name="x">Coord</param>
-        /// <param name="y">Coord</param>
+        /// <param name="coord">Coord</param>
         /// <returns>Tile (if valid) or null</returns>
-        Tile GetTileIfValid(int x, int y)
+        Tile GetTileIfValid(Vector2D coord)
         {
             Tile theTile = null;
-            if (x >= 0 && x < _grid.GetLength(0) && y >= 0 && y < _grid.GetLength(1))
+            if (coord.X >= 0 && coord.X < _grid.GetLength(0) && coord.Y >= 0 && coord.Y < _grid.GetLength(1))
             {
-                theTile = _grid[x, y];
+                theTile = _grid[coord.X, coord.Y];
             }
             return theTile;
         }
@@ -38,12 +37,11 @@ namespace GameSimulator
         /// Applies a brush to tile, overrides if "" does nothing if null. Applies ocuppier size tiling
         /// </summary>
         /// <param name="brush"></param>
-        /// <param name="x">coord</param>
-        /// <param name="y">coord</param>
-        void ApplyBrushToTile(TileBrush brush, int x, int y)
+        /// <param name="tileCoord">coord of tile to paint</param>
+        void ApplyBrushToTile(TileBrush brush, Vector2D tileCoord)
         {
             if (!brush.DoesSomething) return;
-            Tile tile = GetTileIfValid(x, y);
+            Tile tile = GetTileIfValid(tileCoord);
             if (brush.Occupier != null)
             {
                 if (brush.Occupier == "")
@@ -75,12 +73,11 @@ namespace GameSimulator
         /// Checks if placing the brush in a specific X,Y coord blocks the way. Useful to avoid adding roadblocks. This only checks up-down and left-right as most solids block diagonals anyway
         /// </summary>
         /// <param name="brush">Which brush is checked</param>
-        /// <param name="x">X where to check</param>
-        /// <param name="y">Y where to check</param>
+        /// <param name="coord">Coord where to check</param>
         /// <returns></returns>
-        bool IsBrushBlockingWay(TileBrush brush, int x, int y)
+        bool IsBrushBlockingWay(TileBrush brush, Vector2D coord)
         {
-            if (brush.AffectsMovement && (GetTileIfValid(x, y)?.IsMovementAffected() ?? false)) // If brush blocks the way, need a precautionary measure. If the tile already was blocker, then I don't care because this brush won't change that ig
+            if (brush.AffectsMovement && (GetTileIfValid(coord)?.IsMovementAffected() ?? false)) // If brush blocks the way, need a precautionary measure. If the tile already was blocker, then I don't care because this brush won't change that ig
             {
                 // Need to check if the 3x3 area around brush is free
                 bool[] topOccupied = new bool[3];
@@ -93,22 +90,22 @@ namespace GameSimulator
                 bool rightFree = true;
                 // Quick pass to verify what's around
                 int i, j, idx;
-                for (i = x - 1, idx = 0; i <= x + 1; i++, idx++) // Check vertical occupancy
+                for (i = coord.X - 1, idx = 0; i <= coord.X + 1; i++, idx++) // Check vertical occupancy
                 {
-                    j = y - 1;
-                    topOccupied[idx] = !(GetTileIfValid(i, j)?.IsMovementAffected() ?? false); // Tile is occupied if tile oob, non init or it is init but is occupied
+                    j = coord.Y - 1;
+                    topOccupied[idx] = !(GetTileIfValid((i, j))?.IsMovementAffected() ?? false); // Tile is occupied if tile oob, non init or it is init but is occupied
                     topFree &= !topOccupied[idx];
-                    j = y + 1;
-                    bottomOccupied[idx] = !(GetTileIfValid(i, j)?.IsMovementAffected() ?? false);
+                    j = coord.Y + 1;
+                    bottomOccupied[idx] = !(GetTileIfValid((i, j))?.IsMovementAffected() ?? false);
                     bottomFree &= !bottomOccupied[idx];
                 }
-                for (j = y - 1, idx = 0; j <= y + 1; j++, idx++) // Check horizontal occupancy
+                for (j = coord.Y - 1, idx = 0; j <= coord.Y + 1; j++, idx++) // Check horizontal occupancy
                 {
-                    i = x - 1;
-                    leftOccupied[idx] = !(GetTileIfValid(i, j)?.IsMovementAffected() ?? false);
+                    i = coord.X - 1;
+                    leftOccupied[idx] = !(GetTileIfValid((i, j))?.IsMovementAffected() ?? false);
                     leftFree &= !leftOccupied[idx];
-                    i = x + 1;
-                    rightOccupied[idx] = !(GetTileIfValid(i, j)?.IsMovementAffected() ?? false);
+                    i = coord.X + 1;
+                    rightOccupied[idx] = !(GetTileIfValid((i, j))?.IsMovementAffected() ?? false);
                     rightFree &= !rightOccupied[idx];
                 }
                 // Now, check UD and LR occupance and the result will depend on whether the mon can move lr
@@ -171,10 +168,10 @@ namespace GameSimulator
                     };
                     CurrentPartitionSpace.AddNewPartition(nextParty);
                     _namedPartitions.Add(side, nextParty); // The launchpads are added for additional launchpad-based ops
-                    foreach ((int x, int y) in nextParty.GetAllTileCoords()) // Paint this square with the basic brush
+                    foreach (Vector2D coord in nextParty.GetAllTileCoords()) // Paint this square with the basic brush
                     {
-                        _grid[x, y] = new Tile(x, y); // Instance tile
-                        ApplyBrushToTile(_parameters.TerrainGenerator.BasicBrush, x, y); // Apply the basic brush to this tile with all the things
+                        _grid[coord.X, coord.Y] = new Tile(coord); // Instance tile
+                        ApplyBrushToTile(_parameters.TerrainGenerator.BasicBrush, coord); // Apply the basic brush to this tile with all the things
                     }
                     Debug.DebugAction(DebugLevel.STEP_BY_STEP_SIM, () => DrawGrid($"Generated Partition {side}"));
                 }
@@ -212,7 +209,7 @@ namespace GameSimulator
                 {
                     PropagationTarget.BATTLE_FIELD => [_namedPartitions[Side.FIELD]],
                     PropagationTarget.EVERYWHERE => [GetMasterPartition()],
-                    PropagationTarget.ALL_NON_LAUNCHPAD => [.. currentPartitions.GetPartitions().Where(p => !_namedPartitions.ContainsValue(p))],
+                    PropagationTarget.ALL_NON_LAUNCHPAD => [.. currentPartitions.GetPartitions().Where(p => (p.Id == (int)Side.FIELD) || !_namedPartitions.ContainsValue(p))], // Get field or any that's not a launchpad
                     PropagationTarget.RANDOM_ONE => [GeneralUtilities.GetRandomPick([.. currentPartitions.GetPartitions()], _rng)],
                     PropagationTarget.ALL_SHUFFLE => GeneralUtilities.ShuffleList([.. currentPartitions.GetPartitions()], _rng),
                     PropagationTarget.ALL_BLANK_ROOMS => [.. identifiedRooms.Where(p => !decoratedRooms.Contains(p))], // Get all that haven't been marked yet
@@ -290,7 +287,7 @@ namespace GameSimulator
             {
                 for (int j = minY; j <= maxY; j++)
                 {
-                    ApplyBrushToTile(brush, i, j);
+                    ApplyBrushToTile(brush, (i, j));
                 }
             }
         }
@@ -308,13 +305,13 @@ namespace GameSimulator
             if (!brush.DoesSomething) return;
             for (int i = startX; i < startX + width; i++)
             {
-                ApplyBrushToTile(brush, i, startY);
-                ApplyBrushToTile(brush, i, startY + height - 1);
+                ApplyBrushToTile(brush, (i, startY));
+                ApplyBrushToTile(brush, (i, startY + height - 1));
             }
             for (int i = startY + 1; i < startY + height - 1; i++) // Remaining ones are smaller
             {
-                ApplyBrushToTile(brush, startX, i);
-                ApplyBrushToTile(brush, startX + width - 1, i);
+                ApplyBrushToTile(brush, (startX, i));
+                ApplyBrushToTile(brush, (startX + width - 1, i));
             }
         }
         SplitOrientation GetAbsolutePartitionOrientation(Partition partition, SplitOrientation orientation)
@@ -547,20 +544,20 @@ namespace GameSimulator
             if (parameters.ChildTarget != PropagationTarget.ALL_SIMULTANEOUSLY) throw new Exception("This action is meant to be used on all simultaneously. If this is not the case, something has gone wrong.");
             // Get partitions to join and a map of tiles and which partition it belongs to
             List<Partition> partitions = [.. spaceToJoin.GetPartitions()]; // Get all partitions, raw, need to check what joins to what
-            Dictionary<(int, int), int> tilePartDict = new Dictionary<(int, int), int>();
+            Dictionary<Vector2D, int> tilePartDict = new Dictionary<Vector2D, int>();
             Dictionary<int, int> connectionsPerNode = new Dictionary<int, int>();
             foreach (Partition partition in partitions)
             {
-                foreach ((int, int) coords in partition.GetAllTileCoords())
+                foreach (Vector2D coord in partition.GetAllTileCoords())
                 {
-                    tilePartDict.Add(coords, partition.Id);
+                    tilePartDict.Add(coord, partition.Id);
                 }
                 connectionsPerNode[partition.Id] = 0; // All parts begin unjoined
             }
             // Now the data structs needed for the tree
             HashSet<(int, int, int, Direction)> potentialConnections = new HashSet<(int, int, int, Direction)>(); // Contains all the potential valid connections that could be attempted. Id1->Id2, Distance, which direction from Id1
-            Dictionary<(int, int), List<(int, int)>> potentialConectionValidStarts = new Dictionary<(int, int), List<(int, int)>>(); // Valid starts for joining 2 rectangles
-            HashSet<(int, int, int, Direction)> knownPartitionStarts = new HashSet<(int, int, int, Direction)>();
+            Dictionary<(int, int), List<Vector2D>> potentialConectionValidStarts = new Dictionary<(int, int), List<Vector2D>>(); // Valid starts for joining 2 rectangles
+            HashSet<(int, Vector2D, Direction)> knownPartitionStarts = new HashSet<(int, Vector2D, Direction)>();
             double sortingExponent = parameters.DimensionalParameters[0].Decay;
             for (int i = 0; i < partitions.Count; i++) // Check each part with each part
             {
@@ -591,23 +588,24 @@ namespace GameSimulator
                             _ => throw new Exception("Invalid straight direction")
                         };
                         // Some extra stuff to make sure we don't do degenerate tunnelling
-                        (int, int) latDelta = GetLatDelta(connectionDirection);
+                        Vector2D latDelta = GetLatDelta(connectionDirection);
                         // Check all tiles until I find at least 1 that touches, get the distance
                         for (int x = minX; x <= maxX; x++)
                         {
                             for (int y = minY; y <= maxY; y++)
                             {
+                                Vector2D nextOrigin = (x, y);
                                 int distance = 0;
-                                (int, int, int, Direction) pathToCheck = (partSource.Id, x, y, connectionDirection);
+                                (int, Vector2D, Direction) pathToCheck = (partSource.Id, nextOrigin, connectionDirection);
                                 if (knownPartitionStarts.Contains(pathToCheck)) continue; // Skip if path outcome known
-                                foreach (Tile nextTile in RaycastDirection(x, y, connectionDirection))
+                                foreach (Tile nextTile in RaycastDirection(nextOrigin, connectionDirection))
                                 {
-                                    (int, int) coord = (nextTile.X, nextTile.Y);
+                                    Vector2D coord = nextTile.Coord;
                                     if (!tilePartDict.TryGetValue(coord, out int tileOwnerPart)) // Check if no valid partition reached yet...
                                     {
                                         // Small trick to avoid tunneling longitudinally through a wall, accidentally connecting up to 4 rooms. Ideally can only tunnel if tunnel ONLY connects two
-                                        bool canTunnel = !tilePartDict.ContainsKey((coord.Item1 + latDelta.Item1, coord.Item2 + latDelta.Item2)); // Basically, if tile dict marks adj tiles as non-owned, then its safe to tunnel as we won't accidentally join rooms
-                                        canTunnel &= !tilePartDict.ContainsKey((coord.Item1 - latDelta.Item1, coord.Item2 - latDelta.Item2));
+                                        bool canTunnel = !tilePartDict.ContainsKey(coord + latDelta); // Basically, if tile dict marks adj tiles as non-owned, then its safe to tunnel as we won't accidentally join rooms
+                                        canTunnel &= !tilePartDict.ContainsKey(coord - latDelta);
                                         if (canTunnel)
                                         {
                                             distance++;
@@ -626,12 +624,12 @@ namespace GameSimulator
                                             if (distance > 0) // If they "could" be joined at some distance by a brush tunnel
                                             {
                                                 potentialConnections.Add((partSource.Id, tileOwnerPart, distance, connectionDirection));
-                                                if (!potentialConectionValidStarts.TryGetValue((partSource.Id, tileOwnerPart), out List<(int, int)> sourcesList))
+                                                if (!potentialConectionValidStarts.TryGetValue((partSource.Id, tileOwnerPart), out List<Vector2D> sourcesList))
                                                 {
-                                                    sourcesList = new List<(int, int)>();
+                                                    sourcesList = new List<Vector2D>();
                                                     potentialConectionValidStarts.Add((partSource.Id, tileOwnerPart), sourcesList);
                                                 }
-                                                sourcesList.Add((x, y));
+                                                sourcesList.Add(nextOrigin);
                                             }
                                             else // If they're touching, just connect the disjoint sets
                                             {
@@ -641,7 +639,7 @@ namespace GameSimulator
                                             }
                                         }
                                         knownPartitionStarts.Add(pathToCheck); // In any case we know where this leads now so we don't need to check this path again
-                                        knownPartitionStarts.Add((tileOwnerPart, coord.Item1, coord.Item2, GetOppositeDirection(connectionDirection))); // We also know that this path on the way back will end the same way so one less thing to check
+                                        knownPartitionStarts.Add((tileOwnerPart, coord, GetOppositeDirection(connectionDirection))); // We also know that this path on the way back will end the same way so one less thing to check
                                         break; // Done, next path
                                     }
                                 }
@@ -685,22 +683,22 @@ namespace GameSimulator
                 // Will join these 2 spaces if they are from disjoint sets OR we allow redundances
                 if (forceDraw)
                 {
-                    List<(int, int)> possibleStarts = potentialConectionValidStarts[(potentialConnection.Item1, potentialConnection.Item2)];
+                    List<Vector2D> possibleStarts = potentialConectionValidStarts[(potentialConnection.Item1, potentialConnection.Item2)];
                     GeneralUtilities.ShuffleList(possibleStarts, _rng); // Shuffle it, so we get random option
                     // FirstEvaluate that path can be made, and if so, apply it
                     bool connectionMade = false;
                     for (int i = 0; !connectionMade && i < possibleStarts.Count; i++) // Keep going until run out of possible connections or satisfied quota
                     {
-                        (int x, int y) = possibleStarts[i];
-                        (int, int) latDelta = GetLatDelta(potentialConnection.Item4); // Will check tunnels as I draw them because new tunnels may disallow some paths
-                        List<(int, int)> tunnelingCoords = []; // These are the tiles we need to apply brush to
-                        foreach (Tile nextTile in RaycastDirection(x, y, potentialConnection.Item4)) // Start the raycast
+                        Vector2D nextPossibleStart = possibleStarts[i];
+                        Vector2D latDelta = GetLatDelta(potentialConnection.Item4); // Will check tunnels as I draw them because new tunnels may disallow some paths
+                        List<Vector2D> tunnelingCoords = []; // These are the tiles we need to apply brush to
+                        foreach (Tile nextTile in RaycastDirection(nextPossibleStart, potentialConnection.Item4)) // Start the raycast
                         {
-                            (int, int) coord = (nextTile.X, nextTile.Y);
+                            Vector2D coord = nextTile.Coord;
                             if (!tilePartDict.TryGetValue(coord, out int tileOwnerPart))
                             {
-                                bool canTunnel = !tilePartDict.ContainsKey((coord.Item1 + latDelta.Item1, coord.Item2 + latDelta.Item2)); // Avoid adjacent tunnels to the same place (for visuals)
-                                canTunnel &= !tilePartDict.ContainsKey((coord.Item1 - latDelta.Item1, coord.Item2 - latDelta.Item2));
+                                bool canTunnel = !tilePartDict.ContainsKey(coord + latDelta); // Avoid adjacent tunnels to the same place (for visuals)
+                                canTunnel &= !tilePartDict.ContainsKey(coord - latDelta);
                                 if (canTunnel)
                                 {
                                     tunnelingCoords.Add(coord); // Can do this one
@@ -717,10 +715,10 @@ namespace GameSimulator
                                 int id = spaceToJoin.Join(potentialConnection.Item1, potentialConnection.Item2); // Join the partitions if they weren't yet
                                 connectionsPerNode[potentialConnection.Item1]++;
                                 connectionsPerNode[potentialConnection.Item2]++;
-                                foreach ((int, int) coordToPaint in tunnelingCoords) // Paint all the coords that need to be painted
+                                foreach (Vector2D coordToPaint in tunnelingCoords) // Paint all the coords that need to be painted
                                 {
-                                    ApplyBrushToTile(parameters.Brush, coordToPaint.Item1, coordToPaint.Item2);
-                                    tilePartDict[coordToPaint] = id; // Technically breaks with a big brush but it should never ever happen anyway so
+                                    ApplyBrushToTile(parameters.Brush, coordToPaint);
+                                    tilePartDict[coordToPaint] = id;
                                 }
                                 break;
                             }
@@ -758,7 +756,7 @@ namespace GameSimulator
                     GeneralUtilities.GetRandomDecayingInt(offsetDim.Min, offsetDim.Max, offsetDim.Decay, _rng);
             }
             // Now see which points are paintable and how many needed
-            List<(int, int)> allPaintableCoords;
+            List<Vector2D> allPaintableCoords;
             switch (parameters.Action)
             {
                 case PropagationAction.PAINT_EVERYWHERE:
@@ -837,8 +835,8 @@ namespace GameSimulator
                     throw new Exception("Invalid parameter to decide where to paint");
             }
             // Now that points are defined, need to do a second cleanup stage of only the points I can actually legally add. Also make sure they're still within bounds
-            allPaintableCoords = [.. allPaintableCoords.Where(c => c.Item1 >= partition.BegX && c.Item2 >= partition.BegY && c.Item1 <= partition.EndX && c.Item2 <= partition.EndY)];
-            allPaintableCoords = [.. allPaintableCoords.Where(c => _grid[c.Item1, c.Item2].IsMovementAffected() && (parameters.Aggressive || (!IsBrushBlockingWay(parameters.Brush, c.Item1, c.Item2))))];
+            allPaintableCoords = [.. allPaintableCoords.Where(c => c.X >= partition.BegX && c.Y >= partition.BegY && c.X <= partition.EndX && c.Y <= partition.EndY)];
+            allPaintableCoords = [.. allPaintableCoords.Where(c => _grid[c.X, c.Y].IsMovementAffected() && (parameters.Aggressive || (!IsBrushBlockingWay(parameters.Brush, c))))];
             GeneralUtilities.ShuffleList(allPaintableCoords, _rng); // Shufflerino to be random
             // Check the rest of params
             PropagationDimension dim = parameters.DimensionalParameters[0];
@@ -850,11 +848,11 @@ namespace GameSimulator
             int numberPainted = 0;
             for (int i = 0; numberPainted < n && i < allPaintableCoords.Count; i++)
             {
-                (int x, int y) = allPaintableCoords[i];
-                if (parameters.Aggressive || (!IsBrushBlockingWay(parameters.Brush, x, y))) // To avoid successive brush applications to block the path, check again before attempting
+                Vector2D coord = allPaintableCoords[i];
+                if (parameters.Aggressive || (!IsBrushBlockingWay(parameters.Brush, coord))) // To avoid successive brush applications to block the path, check again before attempting
                 {
-                    ApplyBrushToTile(parameters.Brush, x, y);
-                    AddPartitionIfValid(x, x, y, y, newPartitions); // Also, add this small 1x1 square to the list of stuff I did, to be used in future propagations
+                    ApplyBrushToTile(parameters.Brush, coord);
+                    AddPartitionIfValid(coord.X, coord.X, coord.Y, coord.Y, newPartitions); // Also, add this small 1x1 square to the list of stuff I did, to be used in future propagations
                     numberPainted++;
                 }
             }
@@ -900,7 +898,7 @@ namespace GameSimulator
                 {
                     Bounds = parent,
                 };
-                (int anchorX, int anchorY) = dir switch
+                Vector2D begCoord = dir switch
                 {
                     Direction.N => (midpointX, source.EndY),
                     Direction.NE => (source.EndX, source.BegY),
@@ -913,7 +911,7 @@ namespace GameSimulator
                     _ => throw new Exception("Invalid direction for anchoring"),
                 };
                 int maxLength = 0;
-                foreach (Tile nextTile in RaycastDirection(anchorX, anchorY, dir, auxParams))
+                foreach (Tile nextTile in RaycastDirection(begCoord, dir, auxParams))
                 {
                     if (nextTile.IsMovementAffected()) // If valid tile to continue walk
                     {
@@ -954,18 +952,17 @@ namespace GameSimulator
                 if (anchorStride < 1) anchorStride = 1;
                 // Ok! now do the raycast, and apply
                 int stepCount = 0;
-                auxParams.L = length;
+                auxParams.maxL = length;
                 auxParams.Stride = stride;
-                foreach (Tile nextTile in RaycastDirection(anchorX, anchorY, dir, auxParams)) // The actual raycast
+                foreach (Tile nextTile in RaycastDirection(begCoord, dir, auxParams)) // The actual raycast
                 {
-                    if (parameters.Aggressive || !IsBrushBlockingWay(parameters.Brush, nextTile.X, nextTile.Y))
+                    if (parameters.Aggressive || !IsBrushBlockingWay(parameters.Brush, nextTile.Coord))
                     {
                         stepCount++;
-                        (int x, int y) = (nextTile.X, nextTile.Y); // Get tile coords
-                        ApplyBrushToTile(parameters.Brush, x, y);
+                        ApplyBrushToTile(parameters.Brush, nextTile.Coord);
                         if (stepCount >= anchorStride) // Time to involve the next anchor!
                         {
-                            AddPartitionIfValid(x, x, y, y, newPartitions);
+                            AddPartitionIfValid(nextTile.Coord.X, nextTile.Coord.X, nextTile.Coord.Y, nextTile.Coord.Y, newPartitions);
                             stepCount = 0;
                         }
                     }
@@ -984,13 +981,13 @@ namespace GameSimulator
             TileBrush brush = parameters.Brush;
             Surface brushSurface = GameplayElementsContainer.GlobalData.Surfaces[brush.TileSurface];
             // First, check within bounds what tiles will be expandable, to avoid re-searching whole space
-            HashSet<(int, int)> allFloodedCoords = [];
-            foreach ((int x, int y) in bounds.GetAllTileCoords())
+            HashSet<Vector2D> allFloodedCoords = [];
+            foreach (Vector2D coord in bounds.GetAllTileCoords())
             {
-                Tile nextTile = GetTileIfValid(x, y);
+                Tile nextTile = GetTileIfValid(coord);
                 if (nextTile != null && nextTile.Surface == brushSurface) // If there's a surface match, will be valid candidate for flood fill
                 {
-                    allFloodedCoords.Add((x, y));
+                    allFloodedCoords.Add(coord);
                 }
             }
             // Now begin flood
@@ -1000,21 +997,21 @@ namespace GameSimulator
             for (int depth = 1; depth <= maxDepth; depth++) // Do all depths until max
             {
                 double floodChance = Math.Pow(decay, depth - minDepth); // Decay makes more layers less frequent exponentially. Chances for lesser will always be >1 in theory...
-                HashSet<(int, int)> floodedCoordsAtDepth = [.. allFloodedCoords]; // Copy since otherwise it'd fill infinitely
-                foreach ((int x, int y) in floodedCoordsAtDepth)
+                HashSet<Vector2D> floodedCoordsAtDepth = [.. allFloodedCoords]; // Copy since otherwise it'd fill infinitely
+                foreach (Vector2D floodedCord in floodedCoordsAtDepth)
                 {
-                    HashSet<(int, int)> coordsToCheck = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)]; // Only pure adjacents are checked for filling, not diagonals
-                    foreach ((int i, int j) in coordsToCheck)
+                    HashSet<Vector2D> coordsToCheck = [(floodedCord.X + 1, floodedCord.Y), (floodedCord.X, floodedCord.Y + 1), (floodedCord.X - 1, floodedCord.Y), (floodedCord.X, floodedCord.Y - 1)]; // Only pure adjacents are checked for filling, not diagonals
+                    foreach (Vector2D coord in coordsToCheck.Where(c => !floodedCoordsAtDepth.Contains(c)))
                     {
-                        if (i >= bounds.BegX && i <= bounds.EndX && j >= bounds.BegY && j <= bounds.EndY) // Only check cells within the bounds desired (e.g. not dry stealing from launchpads!)
+                        if (coord.X >= bounds.BegX && coord.X <= bounds.EndX && coord.Y >= bounds.BegY && coord.Y <= bounds.EndY) // Only check cells within the bounds desired (e.g. not dry stealing from launchpads!)
                         {
-                            Tile nextTile = GetTileIfValid(i, j);
-                            if (nextTile != null && nextTile.Surface != brushSurface && nextTile.IsMovementAffected() && (parameters.Aggressive || !IsBrushBlockingWay(brush, i, j))) // Candidate for painting only if tile extists, has diff surface, is walkable, and, in non-aggresive floods, there's no blocked path
+                            Tile nextTile = GetTileIfValid(coord);
+                            if (nextTile != null && nextTile.IsMovementAffected() && (parameters.Aggressive || !IsBrushBlockingWay(brush, coord))) // Candidate for painting only if tile extists, is walkable, and, in non-aggresive floods, there's no blocked path
                             {
                                 if (GeneralUtilities.GetRandomBool(floodChance, _rng)) // ok, if floodable, check if the statistics lets us do it
                                 {
-                                    ApplyBrushToTile(brush, i, j);
-                                    allFloodedCoords.Add((i, j)); // This tile is now flooded too
+                                    ApplyBrushToTile(brush, coord);
+                                    allFloodedCoords.Add(coord); // This tile is now flooded too
                                 }
                             }
                         }
@@ -1034,13 +1031,13 @@ namespace GameSimulator
             TileBrush brush = parameters.Brush;
             Surface brushSurface = GameplayElementsContainer.GlobalData.Surfaces[brush.TileSurface];
             // First, check within bounds what tiles are candidates for removal
-            HashSet<(int, int)> coordsToDry = [];
-            foreach ((int x, int y) in bounds.GetAllTileCoords())
+            HashSet<Vector2D> coordsToDry = [];
+            foreach (Vector2D coord in bounds.GetAllTileCoords())
             {
-                Tile nextTile = GetTileIfValid(x, y);
+                Tile nextTile = GetTileIfValid(coord);
                 if (nextTile != null && nextTile.Surface == brushSurface) // If there's a surface match, will be valid candidate for flood fill
                 {
-                    coordsToDry.Add((x, y));
+                    coordsToDry.Add(coord);
                 }
             }
             // Now begin drying
@@ -1050,16 +1047,16 @@ namespace GameSimulator
             for (int depth = 1; depth <= maxDepth; depth++) // Do all depths until max
             {
                 double dryChance = Math.Pow(decay, depth - minDepth); // Decay makes more layers less frequent exponentially. Chances for lesser will always be >1 in theory...
-                foreach ((int x, int y) in coordsToDry)
+                foreach (Vector2D coord in coordsToDry)
                 {
-                    HashSet<(int, int)> coordsToCheck = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)]; // Only pure adjacents are checked for drying, not diagonals
+                    HashSet<Vector2D> coordsToCheck = [(coord.X + 1, coord.Y), (coord.X, coord.Y + 1), (coord.X - 1, coord.Y), (coord.X, coord.Y - 1)]; // Only pure adjacents are checked for drying, not diagonals
                     List<Tile> overrideCandidates = [];
-                    foreach ((int i, int j) in coordsToCheck)
+                    foreach (Vector2D cand in coordsToCheck)
                     {
-                        if (i >= bounds.BegX && i <= bounds.EndX && j >= bounds.BegY && j <= bounds.EndY) // Only check cells within the bounds desired (e.g. not dry stealing from launchpads!)
+                        if (cand.X >= bounds.BegX && cand.X <= bounds.EndX && cand.Y >= bounds.BegY && cand.Y <= bounds.EndY) // Only check cells within the bounds desired (e.g. not dry stealing from launchpads!)
                         {
-                            Tile tile = GetTileIfValid(i, j);
-                            if (tile != null && !coordsToDry.Contains((i, j))) // If tile is "different" (and valid)
+                            Tile tile = GetTileIfValid(cand);
+                            if (tile != null && !coordsToDry.Contains(cand)) // If tile is "different" (and valid)
                             {
                                 overrideCandidates.Add(tile);
                             }
@@ -1070,12 +1067,12 @@ namespace GameSimulator
                         if (GeneralUtilities.GetRandomBool(dryChance, _rng)) // ok, if dryable, check if the statistics lets us do it
                         {
                             Tile overrideTile = GeneralUtilities.GetRandomPick(overrideCandidates, _rng); // Choose which tile will be used to override
-                            Tile tileToOverride = GetTileIfValid(x, y);
+                            Tile tileToOverride = GetTileIfValid(coord);
                             tileToOverride.Occupier = null;
                             tileToOverride.Effect = null;
                             tileToOverride.Surface = overrideTile.Surface;
                             tileToOverride.CliffFace = overrideTile.CliffFace;
-                            coordsToDry.Remove((x, y)); // This tile is now dry and is now removed
+                            coordsToDry.Remove(coord); // This tile is now dry and is now removed
                         }
                     }
                 }
