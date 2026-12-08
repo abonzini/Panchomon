@@ -54,6 +54,12 @@ namespace GameSimulator
             }
             return isValidTile;
         }
+        bool CanPlanPathOverTile(Vector2D coord)
+        {
+            Tile tileToCheck = GetTileIfValid(coord); // Get the tile
+            // Basically, can path over IF its a pokemon or object with an active situation (i.e. things that can and will move)
+            return tileToCheck != null && (tileToCheck.Occupier == null || _ingameMonInstances.Contains(tileToCheck.Occupier) || _otherInstances.Where(o => o.Sm.State != InstanceState.NONE).Contains(tileToCheck.Occupier));
+        }
         /// <summary>
         /// Gets an enumerable of all valid coords in the field where mons with no targeting can do whatever they want
         /// </summary>
@@ -63,6 +69,7 @@ namespace GameSimulator
         {
             return _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()).Where(c => CoordIsUsable(c, validTile));
         }
+        readonly List<Direction> _allDirections = [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW];
         /// <summary>
         /// Gets a dictionary of tile+orientations with the "score" for a move
         /// </summary>
@@ -89,15 +96,26 @@ namespace GameSimulator
                 List<Direction> directionsToCheck = move.TargetingMode.Mode switch // Check nothing or all dirs depending on wtf the move does
                 {
                     TargetingLocation.ARC or TargetingLocation.RANGED_LINE => [Direction.NONE], // These ones have smart targeting and are symmetrical in area
-                    _ => [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW], // These ones are coded only for foward and then the target is "rotated" to check
+                    _ => _allDirections, // These ones are coded only for foward and then the target is "rotated" to check
                 };
                 double GetMoveAreaDamage(Vector2D tile, Direction dir) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
                 {
                     double CalculateInstanceDamage(PhysicalInstance instance, double bpApplied)
                     {
                         double dmg = 0;
-                        if (enemies.Contains(instance)) dmg += bpApplied;
-                        else if (allies.Contains(instance)) dmg -= bpApplied;
+                        if (enemies.Contains(instance))
+                        {
+                            dmg += bpApplied;
+                        }
+                        else if (allies.Contains(instance))
+                        {
+                            if (bpApplied < 0) // meaning it's healing?! Heal my mon friend
+                            {
+                                PokemonInstance mon = (PokemonInstance)instance;
+                                bpApplied = Math.Clamp(bpApplied, -mon.HpPercent, 0); // Since healing is good, want to maximize actual healing to allies
+                            }
+                            dmg -= bpApplied;
+                        }
                         else { }
                         return dmg;
                     }
@@ -277,6 +295,100 @@ namespace GameSimulator
                 }
             }
             return result;
+        }
+        /// <summary>
+        /// Plans the next best move, given a mon that tries to optimise its dps
+        /// </summary>
+        /// <param name="mon">Who casts a move</param>
+        /// <param name="tileCandidatesEffect">Candidate tiles that will be checked</param>
+        /// <returns></returns>
+        TargetingContext PlanMoveOptimiseEffect(PokemonInstance mon, Dictionary<TargetingContext, double> tileCandidatesEffect)
+        {
+            // Things about the mon attempting to move
+            Vector2D startCoord = mon.AssociatedTile.Coord;
+            Direction facingDir = mon.Sm.Facing; // Where the mon is facing, prioritize this by a little bit to avoid zigzag stuff
+            double stepCost = mon.Sm.StepParam; // Mov speed in tile/s
+            stepCost *= GetMonMvtSpeedBoost(2); // This would be the max possible speed this mon could have, thanks to terrain modifiers, normally 2 (swift swim etc)
+            stepCost = 1 / stepCost; // Finally, cost in seconds per tile
+            RaycastParams moveParams = new RaycastParams()
+            {
+                maxL = 1,
+                LimitedDiagonal = true // Mons can't squeeze through things most cases like in PMD
+            };
+            double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / mon.Sm.StateParam : 0; // How much more time this mon has to go to charge their moves
+            double remainingTimeOut = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity; // How much time I have before I can't use the move at all
+            // A* and actual search and determining winner
+            Dictionary<Vector2D, double> tileStats = [];
+            TargetingContext bestTargetingContext = null;
+            double bestScore = -double.Epsilon; // A path of 0 is still the best path even if mon won't be able to succeed
+            Vector2D bestNextTile = startCoord;
+            foreach (KeyValuePair<TargetingContext, double> goalKvp in tileCandidatesEffect) // Check each candidate
+            {
+                TargetingContext goal = goalKvp.Key;
+                double effectScore = goalKvp.Value;
+                double goalTotalCost = double.PositiveInfinity; // If unreachable, unfortunately will have inf cost
+                // Do a* stuff
+                PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
+                double heuristic = stepCost * (startCoord - goal.Coord).LinfModule; // A*!
+                frontier.Enqueue(startCoord, heuristic);
+                tileStats[startCoord] = 0;
+                Dictionary<Vector2D, Vector2D> pathTrackingHelper = [];
+                pathTrackingHelper.Add(startCoord, startCoord);
+                while (frontier.TryDequeue(out Vector2D nextTile, out _)) // Infinite loop unless the frontier doesn't contain any more candidates?!
+                {
+                    double nextCost = tileStats[nextTile];
+                    if (nextTile == goal.Coord) // If the system arrived to goal, i finished
+                    {
+                        goalTotalCost = nextCost;
+                        break;
+                    }
+
+                    foreach (Direction nextDir in _allDirections) // Check all movements to next tiles
+                    {
+                        foreach (Tile adjTile in RaycastDirection(nextTile, nextDir, moveParams)) // It says foreach but it's actually a l=1 raycast for adjacency
+                        {
+                            double candidateCost = stepCost;
+                            if (!CoordIsUsable(adjTile.Coord, startCoord))
+                            {
+                                if (CanPlanPathOverTile(adjTile.Coord))
+                                {
+                                    candidateCost *= 10; // Basically, try your best to path somewhere else but if not possible can continue here. Penalize time by say 10
+                                }
+                                else // If tile unusable, just move to the next, won't add here
+                                {
+                                    continue;
+                                }
+                            }
+                            if (nextDir != facingDir)
+                            {
+                                candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
+                            }
+                            double newCost = nextCost + candidateCost;
+
+                            if (!tileStats.TryGetValue(adjTile.Coord, out double bestCost) || newCost < bestCost) // Add if tile unexplored yet or this one better
+                            {
+                                pathTrackingHelper[adjTile.Coord] = (nextTile == startCoord) ? adjTile.Coord : pathTrackingHelper[nextTile];
+                                tileStats[adjTile.Coord] = newCost;
+                                heuristic = stepCost * (adjTile.Coord - goal.Coord).LinfModule; // A*!
+                                frontier.Enqueue(adjTile.Coord, newCost + heuristic);
+                            }
+                        }
+                    }
+                }
+                // Now the goal with its total time cost is known
+                if (goalTotalCost < remainingMoveChargeTime) goalTotalCost = remainingMoveChargeTime; // This is to deprioritize the shortest path when mon will take a while to charge anyway
+                if (goalTotalCost > remainingTimeOut) goalTotalCost = double.PositiveInfinity; // If move will time out before I can go there, essentially same as nothing possible
+                goalTotalCost = effectScore / goalTotalCost; // Calculate the goal in essentially dps (or actually, effect per second)
+                // TODO: Mult here if target needs to be prioritized (ability, nature, etc)
+                if (goalTotalCost > bestScore)
+                {
+                    bestTargetingContext = goal;
+                    bestScore = goalTotalCost;
+                    bestNextTile = pathTrackingHelper.TryGetValue(goal.Coord, out Vector2D bestTile) ? bestTile : startCoord; // Choose the best posible, but if non-possible, try to keep in place ig
+                }
+            }
+            // Finally, explored all possible goals
+            return new TargetingContext(bestNextTile, bestTargetingContext.Dir, bestTargetingContext.Target); // Return both the best next step for a mon, as well as the target we're aiming for and the dir to lock in to, bestStartingTile will tell us where we need to be
         }
     }
 }
