@@ -228,13 +228,18 @@ namespace GameSimulator
         double UpdateState(PhysicalInstance instance, double updateDelta)
         {
             // First thing to do is check mobility of mon (see if need to enter new tile)
-            if (instance.Sm.CanPlanMovement) // If instance is allowed to plan its own movement
+            if ((instance.Sm.State == InstanceState.TARGETING) || (instance.Sm.State == InstanceState.PREPARATION)) // If instance is allowed to plan its own movement, which for now is these states only
             {
                 instance.Sm.StepPercentage += updateDelta * instance.Sm.StepParam; // Speed times time is the distance it made
                 if (instance.Sm.StepPercentage > 1)
                 {
-
-                    // TODO perform step (i.e. plan and queue the target step accordingly)
+                    // Unit (now obviously a mon) can move, find all the potential targets and areas
+                    PokemonInstance mon = (PokemonInstance)instance;
+                    Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, mon.ShuffledMoves[mon.NextMovePicker]); // This will find where mon can go/be to hit its move
+                    TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
+                    mon.Sm.Target = chosenTarget.Target;
+                    mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
+                    // TODO perform step() which makes the mon move as part of movement direction
                     instance.Sm.StepPercentage -= 1; // Will do one step only. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
                 }
             }
@@ -291,15 +296,31 @@ namespace GameSimulator
                     }
                     break;
                 case InstanceState.TARGETING:
-                    instance.Sm.StateCounter -= updateDelta;
-                    // Todo the actual targeting and move execution if found any
-                    if (instance.Sm.StateCounter <= 0) // Meaning the move reached a timeout and mon lost the window for targeting
                     {
-                        newState = InstanceState.END_PHASE;
+                        // Mon (confirmed to be, in this state), will search to target something
+                        PokemonInstance mon = (PokemonInstance)instance;
+                        Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, mon.ShuffledMoves[mon.NextMovePicker]); // This will find where mon can go/be to hit its move
+                        TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
+                        if (chosenTarget.Coord == instance.AssociatedTile.Coord) // Move can now be performed, mon is in the correct placeand is able to go!
+                        {
+                            if (chosenTarget.Dir != Direction.NONE) // Face to where the move needs to
+                            {
+                                instance.Sm.Facing = chosenTarget.Dir;
+                            }
+                            newState = InstanceState.USING_MOVE; // TODO: At some point, this becomes more complex as we need to ask the move what to do after locking target
+                        }
+                        else // Otherwise just continue waiting for the opportunity
+                        {
+                            instance.Sm.StateCounter -= updateDelta;
+                            if (instance.Sm.StateCounter <= 0) // Meaning the move reached a timeout and mon lost the window for targeting
+                            {
+                                newState = InstanceState.END_PHASE;
+                            }
+                        }
                     }
                     break;
                 case InstanceState.USING_MOVE:
-                    // Todo actually use the move, the game state machine takes charge here and notifies
+                    // TODO: actually use the move, the game state machine takes charge here and notifies
                     break;
                 case InstanceState.MOVE_FINISHED:
                     instance.Sm.StateCounter -= updateDelta;

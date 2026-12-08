@@ -59,6 +59,15 @@ namespace GameSimulator
             return Math.Sqrt(GetMonStat(mon, MonStat.SPEED) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
         }
         /// <summary>
+        /// If a mon's speed gets a boost, their movement speed will improve but not linearly, will depend on formula. This returns how much mvt speed improves when speed is multiplied
+        /// </summary>
+        /// <param name="boost">Additional boost to speed stat</param>
+        /// <returns>How much better the mvt speed would be</returns>
+        double GetMonMvtSpeedBoost(double boost)
+        {
+            return Math.Sqrt(boost);
+        }
+        /// <summary>
         /// Returns the move charging speed in bars/s
         /// </summary>
         /// <param name="mon">Which mon</param>

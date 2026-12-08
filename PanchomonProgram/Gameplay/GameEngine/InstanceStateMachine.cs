@@ -41,8 +41,7 @@
         public double InterruptedStateCounter = 0;
         // Location, targeting and movement related
         public Direction Facing = Direction.NONE; // Where is the entity facing (if any)
-        public Direction MovementDireciton = Direction.NONE; // Where is the entity moving towards
-        public bool CanPlanMovement = false;
+        public Direction MovementDirection = Direction.NONE; // Where is the entity moving towards
         public double StepParam = 0; // In steps per second
         public double StepPercentage = 0; // When reaches 1, a step is performed
         public PhysicalInstance Target; // Keeps track of what mon is targeting, normally would be dynamic but some natures and abilities are fixated
@@ -63,7 +62,7 @@
             {
                 nextUpdate = StateCounter; // Next update for unit
             }
-            if (CanPlanMovement) // If this one can also do conscious movement, check if the step can happen now
+            if (State == InstanceState.PREPARATION || State == InstanceState.TARGETING) // If this one can also do conscious movement, check when step will happen, compare which one sooner
             {
                 double walkUpdate = 1 - StepPercentage; // How much "steps" i need to do before moving
                 if (walkUpdate < 0) walkUpdate = 0; // Capped to 0 to make the next step happen next one
