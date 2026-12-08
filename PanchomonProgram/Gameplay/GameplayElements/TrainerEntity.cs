@@ -145,7 +145,7 @@ namespace Gameplay.GameplayElements
                 // Copy of stab algorithm bc I'm lazy
                 List<Move> availableMoves = [.. chosenEvo.Moveset];
                 availableMoves.Remove(monToEvolve.Moves[1]); // Remove move 2
-                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.DamageType == DamageType.DAMAGE_FORMULA && chosenEvo.Types.Contains(m.Type))];
+                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && chosenEvo.Types.Contains(m.Type))];
                 if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)];
                 if (filteredMoves.Count == 0) filteredMoves = availableMoves;
                 monToEvolve.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng);

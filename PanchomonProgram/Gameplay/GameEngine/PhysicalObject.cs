@@ -26,21 +26,24 @@
                 Name = "Stool",
                 _description = "Chair seen in Paradox venue.",
                 DebugChar = ',',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
                 Name = "Short Plant",
                 _description = "Small plant/fern.",
                 DebugChar = 'y',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
                 Name = "Tall Plant",
                 _description = "Tall plant.",
                 DebugChar = 'Y',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
@@ -54,7 +57,8 @@
                 Name = "Piled Books",
                 _description = "Pile of books in the floor.",
                 DebugChar = '≡',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
@@ -79,7 +83,8 @@
                 Name = "Office Chair",
                 _description = "An office chair to be paired with a pc.",
                 DebugChar = '▪',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
@@ -118,14 +123,16 @@
                 Name = "Trash Can",
                 _description = "Typical Pokemon trash can.",
                 DebugChar = '◎',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
                 Name = "Power Plant Barrel",
                 _description = "Barrel found in power plant inspired by FRLG power plant's barrel.",
                 DebugChar = '◉',
-                Immovable = false
+                Immovable = false,
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {
@@ -137,7 +144,8 @@
             {
                 Name = "Lighting Rod",
                 _description = "Lighting rod that contains lighting and redirects.",
-                DebugChar = 'A'
+                DebugChar = 'A',
+                CanSqueezeAround = true
             };
             yield return new PhysicalObject()
             {

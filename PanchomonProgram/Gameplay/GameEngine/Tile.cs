@@ -34,9 +34,13 @@ namespace Gameplay.GameEngine
         {
             return !(Surface.HindersMovement || (Occupier != null && Occupier.IsSolid)); // Tile not walkable depending on the surface or if it has an occupier
         }
+        public bool CanSqueezeAround()
+        {
+            return (Occupier == null || Occupier.CanSqueezeAround); // Can squeeze if no occupier exists or if it allows squeezing
+        }
         public override string ToString()
         {
-            return $"{Surface?.Name}";
+            return $"{Coord} {Surface?.Name}";
         }
     }
 }

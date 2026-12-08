@@ -49,7 +49,7 @@ namespace Gameplay.GameplayElementsContainer
             mon.Nature = GeneralUtilities.GetRandomPick([.. Natures.Values], rng);
             List<Move> availableMoves = [.. mon.Species.Moveset];
             // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
-            List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.DamageType == DamageType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
+            List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
             if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
             if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
             mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng); // Pick one

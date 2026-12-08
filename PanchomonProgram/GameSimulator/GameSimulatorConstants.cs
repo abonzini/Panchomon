@@ -6,5 +6,6 @@
         const double MIN_MOVE_CHARGE_SPEED = 0.1; // So that bar charge is 0.1 + speed/500 bars per sec
         const double MOVE_CHARGE_CONSTANT = 1 / 500;
         const double EXTRA_MON_WEIGHT = 40; // Each mon will have 40kg extra weight when dealing with movement calcs
+        const double KNOCKBACK_BONUS_DAMAGE_ESTIMATION = 0.1; // Just for estimations, how much a target is scored by hitting w knockbacks
     }
 }
