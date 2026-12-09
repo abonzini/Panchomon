@@ -24,7 +24,7 @@ namespace Gameplay.GameplayElements
         }
         static bool DamageTypeBoostEvaluation(HeldItem item, PokemonEntity mon)
         {
-            return mon.Moves.Any(m => m.Type == item.CramType); // TODO This needs to check if it's a damaging move
+            return mon.Moves.Any(m => (m.Type == item.CramType) && (m.EffectType == EffectType.DAMAGE_FORMULA) && (m.EffectPower > 0)); // Damaging (non healing) moves of type which use the damage formula
         }
         // Massive list of all of them and their effects (less friendly than storing in Json but allow for complex behaviours)
         public static string GetResistBerryOfType(PokemonType type)

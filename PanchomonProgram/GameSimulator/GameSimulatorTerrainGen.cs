@@ -173,7 +173,7 @@ namespace GameSimulator
                         _grid[coord.X, coord.Y] = new Tile(coord); // Instance tile
                         ApplyBrushToTile(_parameters.TerrainGenerator.BasicBrush, coord); // Apply the basic brush to this tile with all the things
                     }
-                    Debug.DebugAction(DebugLevel.STEP_BY_STEP_SIM, () => DrawGrid($"Generated Partition {side}"));
+                    DebugDrawGrid($"Generated Partition {side}");
                 }
             }
             Partition world = new Partition(0, 0, BOARD_DIM + 2 * LAUNCHPAD_DEPTH - 1, BOARD_DIM + 2 * LAUNCHPAD_DEPTH - 1); // Should never be used as this risks getting out of bounds if careless, but it _is_ the parent of everything
@@ -188,7 +188,7 @@ namespace GameSimulator
         void PropagateActions(List<TilePropagatorAction> actions, PartitionSpace currentPartitions, Partition parent)
         {
             if (actions == null) return; // Nothing to do here...
-            Debug.DebugAction(DebugLevel.BATTLE_STATE, () => DrawGrid($"About to start next level of propagation"));
+            DebugDrawGrid($"About to start next level of propagation");
             List<Partition> decoratedRooms = [];
             foreach (TilePropagatorAction action in actions)
             {
@@ -264,7 +264,7 @@ namespace GameSimulator
                             currentPartitions.MergeSpace(newSpace); // Apply the new space to the merge space
                         }
                     }
-                    Debug.DebugAction(DebugLevel.BATTLE_STATE, () => DrawGrid($"After {nextAction.Action} on partition {target.Id}"));
+                    DebugDrawGrid($"After {nextAction.Action} on partition {target.Id}");
                     if (action.ChildTarget == PropagationTarget.ALL_BLANK_ROOMS || action.ChildTarget == PropagationTarget.N_BLANK_ROOM)
                     {
                         decoratedRooms.Add(target);

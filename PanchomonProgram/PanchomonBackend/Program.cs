@@ -63,7 +63,7 @@ namespace PanchomonBackend
                 InputString = Console.ReadLine();
                 switch (InputString)
                 {
-                    case "-3":
+                    case "-2":
                         // Not used often, probably only when new elements are added
                         foreach (TrainerEntity trainer in GameplayElementsContainer.GlobalData.Trainers.Values)
                         {
@@ -76,12 +76,6 @@ namespace PanchomonBackend
                         {
                             GameplayElementsContainer.UpdatePokemon(mon, GameplayElementsContainer.GlobalData.CommonRng);
                         }
-                        break;
-                    case "-2":
-                        Console.Write($"Which debug level?");
-                        foreach (DebugLevel dbl in Enum.GetValues<DebugLevel>()) { Console.Write($"{dbl} "); }
-                        Console.WriteLine();
-                        GameplayElementsContainer.GlobalData.CurrentDebugLevel = Enum.Parse<DebugLevel>(Console.ReadLine());
                         break;
                     case "-1":
                         // Not used often, probably only for the beginning
@@ -173,6 +167,7 @@ namespace PanchomonBackend
                         try
                         {
                             GameSimulator.GameSimulator testSim = new GameSimulator.GameSimulator();
+                            testSim.SetGridDrawDebug(true);
                             testSim.AssembleBattlefield(sides, terrainGen, tags, rng);
                         }
                         catch (Exception e)
@@ -358,8 +353,7 @@ namespace PanchomonBackend
         {
             Console.ForegroundColor = ConsoleColor.White;
             Console.WriteLine(
-                "-3 - Does a pass in the current set of trainer's mons, adds additional abilities/moves if they were added later on\n" +
-                "-2 - Change current debug level\n" +
+                "-2 - Does a pass in the current set of trainer's mons, adds additional abilities/moves if they were added later on\n" +
                 "-1 - DANGER ZONE: Randomizes every mon in every team including boxes\n" +
                 "0 - Save current tourn/expl data\n" +
                 "1 - Export all updated generated spreadsheet elements (boxes, cram-o-matic, glossary, updated dungeon diffs)\n" +

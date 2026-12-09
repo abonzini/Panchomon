@@ -78,13 +78,17 @@ namespace Gameplay.GameplayElementsContainer
         /// <param name="rng">Rng to use when shuffling</param>
         public static void UpdatePokemon(PokemonEntity mon, Random rng)
         {
-            // Similar but need to remove the ones mon already has
-            List<Move> availableMoves = [.. mon.Species.Moveset.Except(mon.Moves)];
-            List<Move> availableStabs = [.. availableMoves.Except(mon.Moves)]; // TODO Can only find stabs once moves have more info ofc
+            List<Move> availableMoves = [.. mon.Species.Moveset];
             // Move 1 is always a stab (if available)
             if (mon.Moves[0] == null) // If mon has no move 0 yet, add a stab if possible
             {
-                if (availableStabs.Count > 0) mon.Moves[0] = GeneralUtilities.GetRandomPick(availableStabs, rng);
+                // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
+                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
+                if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
+                if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
+                if (mon.Moves[1] != null) filteredMoves.Remove(mon.Moves[1]); // Avoid repeating move 2
+                // Ok assignt the stab
+                mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng);
                 if (mon.Moves[0] != null) availableMoves.Remove(mon.Moves[0]); // Remove from list, to reroll move 2
             }
             // Reroll move 2

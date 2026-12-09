@@ -66,7 +66,6 @@ namespace GameSimulator
                 }
                 if (monAmountReduced) battleFinished |= RefreshAllTrainers(); // If battle ongoing, then do a check for all trainers to make sure all have the correct amount, and check if any team has lost
             }
-            // Return the winner (TODO)
             return _activeTrainers.Select(t => t.Team).Distinct().FirstOrDefault(); // Return the first (maybe unique) side still remaining
         }
         #region Init/Refresh
@@ -165,7 +164,6 @@ namespace GameSimulator
         {
             Partition teamsLaunchpad = _namedPartitions[side];
             List<Vector2D> launchpadValidCoords = []; // Will check which are the valid tiles
-            // Super todo
             if (side == Side.BOTTOM || side == Side.TOP)
             {
                 int y = (teamsLaunchpad.EndY + teamsLaunchpad.BegY) / 2; // Get the y point (fixed)

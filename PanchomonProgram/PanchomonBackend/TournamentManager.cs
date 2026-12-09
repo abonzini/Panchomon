@@ -362,7 +362,7 @@ namespace PanchomonBackend
             {
                 match.Winner = match.Player1Index;
                 TrainerEntity player1 = _participants[match.Player1Index].AssociatedEntity;
-                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.Write($"{player1.Name} gets a bye"));
+                Console.Write($"{player1.Name} gets a bye");
             }
             else
             {
@@ -382,7 +382,7 @@ namespace PanchomonBackend
                     mon.StatusConditions = [];
                 }
                 // Execute battle now
-                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.Write($"Pre {trainer1.Name} vs {trainer2.Name}"));
+                Console.Write($"Pre {trainer1.Name} vs {trainer2.Name}");
                 TerrainGenerator fightTerrainGen = GameplayElementsContainer.GlobalData.FieldTerrainGenerators[Field];
                 GameParameters gameParams = new GameParameters() // These will be the game params for this tournament
                 {
@@ -390,7 +390,7 @@ namespace PanchomonBackend
                 };
                 GameSimulator.GameSimulator sim = new GameSimulator.GameSimulator();
                 GameOutcome outcome = sim.Simulate([trainer1, trainer2], gameParams, _rng); // Simulates the game
-                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.Write($"Post {trainer1.Name} vs {trainer2.Name}")); // TODO: Add a bit more info about scores and stuff once actually applied
+                Console.Write($"Post {trainer1.Name} vs {trainer2.Name}"); // TODO: Add a bit more info about scores and stuff once actually applied
                 // Determine winner
                 if (outcome.WinningTeam == Side.BOTTOM)
                 {

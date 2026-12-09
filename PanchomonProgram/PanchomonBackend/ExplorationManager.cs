@@ -300,7 +300,7 @@ namespace PanchomonBackend
             _context.DropTable = [.. _context.DungeonData.CommonDrops, .. _context.DungeonData.RareDrops];
             // Exploration loop begin
             List<Encounter> pastEncounters = [];
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"Beginning of {trainerEntity.Name}'s exploration in {Dungeon}"));
+            Console.WriteLine($"Beginning of {trainerEntity.Name}'s exploration in {Dungeon}");
             for (_context.CurrentFloor = 0; _context.CurrentFloor < GameplayElementsContainer.DUNGEON_NUM_FLOORS; _context.CurrentFloor++) // Begin the iteration of all floors
             {
                 bool isFinalFloor = (_context.CurrentFloor == GameplayElementsContainer.DUNGEON_NUM_FLOORS - 1);
@@ -357,7 +357,7 @@ namespace PanchomonBackend
                     // If trainer has no more usable mons, exploration is over
                     if (!_context.TrainerInstance.PokemonInTeam.Any(p => p.HpPercent > 0))
                     {
-                        Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"Trainer blacked out..."));
+                        Console.WriteLine($"Trainer blacked out...");
                         goto DungeonEnd; // Just go directly to end
                     }
                 }
@@ -365,7 +365,7 @@ namespace PanchomonBackend
         DungeonEnd: // Best way to break from a 2 damn nested loops I think
             ;
             // Exploration end part
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine("Exploration end."));
+            Console.WriteLine("Exploration end.");
             GameplayElementsContainer.ConsumeTrainersItems(trainerEntity); // Consume all items for all mons
             GameplayElementsContainer.ConsumeTrainersJewelry(trainerEntity); // Consume jew too
             trainerEntity.SaveTrainerCsv(DirectoryPath);
@@ -455,7 +455,7 @@ namespace PanchomonBackend
         void ExecuteEncounter(Encounter encounter)
         {
             // Success or failure, they assemble the string, and then the string is printed in the end once loaded
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"{encounter.Type} - {encounter.PreEncounterString}"));
+            Console.WriteLine($"{encounter.Type} - {encounter.PreEncounterString}");
             // Now execute encounter
             List<PokemonInstance> targetMons; // Aux list
             switch (encounter.Type)
@@ -465,22 +465,22 @@ namespace PanchomonBackend
                     break;
                 case EncounterType.CAMPING:
                     {
-                        Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.PreEncounterString)); // TODO: Also animation later on ig
+                        Console.WriteLine(encounter.PreEncounterString);
                         if (_context.TrainerInstance.AssociatedEntity.Sandwiches.Count > 0) // Sandwich to be eaten
                         {
                             string nextString = encounter.EncounterSuccessString.Replace("$1", _context.TrainerInstance.AssociatedEntity.Sandwiches[0].Name); // Will eat first sando in list
                             _context.AddSandwichEffect(_context.TrainerInstance.AssociatedEntity.Sandwiches[0]);
-                            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(nextString)); // TODO: Also animation later on ig
+                            Console.WriteLine(nextString);
                             _context.TrainerInstance.AssociatedEntity.Sandwiches.RemoveAt(0); // Consume sandwich
                         }
                         else // Otherwise, you fail to eat anything ig
                         {
-                            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.EncounterFailureString)); // TODO: Also animation later on ig
+                            Console.WriteLine(encounter.EncounterFailureString);
                         }
                     }
                     break;
                 case EncounterType.EVO:
-                    Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.PreEncounterString)); // TODO: Also animation later on ig
+                    Console.WriteLine(encounter.PreEncounterString);
                     targetMons = [.. _context.TrainerInstance.PokemonInTeam.Where(p => p.AssociatedEntity.Species.Evos.Count > 0)];
                     if (targetMons.Count > 0)
                     {
@@ -503,14 +503,14 @@ namespace PanchomonBackend
                                     StatusConditions = mon.StatusConditions,
                                 }; // Mon will be rerolled but idc. Also needs to inherit the ongoing damage
                                 _context.TrainerInstance.PokemonInTeam[instanceIndex] = newMon; // Replace
-                                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"{preName} has evolved into {newMon.Name} using the {usedPlate.Name}!")); // TODO: Also animation later on ig
+                                Console.WriteLine($"{preName} has evolved into {newMon.Name} using the {usedPlate.Name}!");
                             }
                         }
-                        Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.EncounterSuccessString)); // TODO: Also animation later on ig
+                        Console.WriteLine(encounter.EncounterSuccessString);
                     }
                     else // Nothing to evolve
                     {
-                        Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.EncounterFailureString)); // TODO: Also animation later on ig
+                        Console.WriteLine(encounter.EncounterFailureString);
                     }
                     break;
                 case EncounterType.HP_HEAL:
@@ -853,7 +853,7 @@ namespace PanchomonBackend
                 encounterLoseString = encounterLoseString.Replace($"${i + 1}", proceduralStrings[i]);
             }
             // Pre combat text
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounterStartString)); // TODO: Also animation later on ig
+            Console.WriteLine(encounterStartString);
             // Resolve the outcome, either via combat or some other event style
             bool playerWon = true; // Determines if the event was a success (true if no combat)
             if (allEnemyInstances.Count > 0)
@@ -911,7 +911,7 @@ namespace PanchomonBackend
             _context.UseSandwichEffect(SandwichEffectType.SHINY_CHANCE, s => { });
             // Final things, check which string to output
             string encounterEndString = playerWon ? encounterWinString : encounterLoseString;
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounterEndString)); // TODO: anim
+            Console.WriteLine(encounterEndString);
         }
         /// <summary>
         /// Saves exploration outcome in a txt file for quick copying
@@ -975,18 +975,17 @@ namespace PanchomonBackend
                 double postBattleHealing = _context.GetExtraHealing();
                 if (postBattleHealing > 0)
                 {
-                    Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine($"{mon.AssociatedEntity} healed {postBattleHealing * 100}%"));
+                    Console.WriteLine($"{mon.AssociatedEntity} healed {postBattleHealing * 100}%");
                     // Later on, put in renderer queue/state machine
                     mon.HpPercent += postBattleHealing;
                     mon.HpPercent = Math.Clamp(mon.HpPercent, 0, 1);
                 }
                 List<string> expirationMessages = [];
-                // TODO: Add renderer action
                 _context.UseSandwichEffect(SandwichEffectType.POST_HEALING, s => { });
                 _context.UseSandwichEffect(SandwichEffectType.STAT_MULT, s => { });
                 foreach (string msg in expirationMessages)
                 {
-                    Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(msg));
+                    Console.WriteLine(msg);
                     // Later on, put in renderer queue/state machine
                 }
             }
@@ -1020,7 +1019,7 @@ namespace PanchomonBackend
         /// <returns>The Game Outcome</returns>
         GameOutcome ResolveEncounter(List<TrainerInstance> enemies, GameParameters parameters, bool useFollower)
         {
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.Write($"Pre vs enemies"));
+            Console.Write($"Pre vs enemies");
             PreFightTrainerMods();
             List<TrainerInstance> allParticipants = [.. enemies];
             allParticipants.Add(_context.TrainerInstance);
@@ -1030,7 +1029,7 @@ namespace PanchomonBackend
             }
             GameSimulator.GameSimulator sim = new GameSimulator.GameSimulator();
             GameOutcome outcome = sim.Simulate(allParticipants, parameters, _context.Rng); // Simulates the game
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.Write($"Post vs enemies"));
+            Console.Write($"Post vs enemies");
             PostFightTrainerMods();
             return outcome;
         }
@@ -1103,7 +1102,7 @@ namespace PanchomonBackend
         /// <param name="action">Action to apply</param>
         static void ResolveActionOnMonsEncounter(Encounter encounter, List<PokemonInstance> mons, Action<PokemonInstance> action)
         {
-            Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.PreEncounterString)); // TODO: Also animation later on ig
+            Console.WriteLine(encounter.PreEncounterString);
             if (mons.Count > 0)
             {
                 string successString = encounter.EncounterSuccessString.Replace("$1", string.Join(", ", mons.Select(m => m.Name)));
@@ -1111,11 +1110,11 @@ namespace PanchomonBackend
                 {
                     action(mon);
                 }
-                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(successString)); // TODO: Also animation later on ig
+                Console.WriteLine(successString);
             }
             else
             {
-                Debug.DebugAction(DebugLevel.EVENT_ORGANIZER, () => Console.WriteLine(encounter.EncounterFailureString)); // TODO: Also animation later on ig
+                Console.WriteLine(encounter.EncounterFailureString);
             }
         }
     }

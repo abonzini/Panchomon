@@ -307,9 +307,9 @@ namespace GameSimulator
             // Things about the mon attempting to move
             Vector2D startCoord = mon.AssociatedTile.Coord;
             Direction facingDir = mon.Sm.Facing; // Where the mon is facing, prioritize this by a little bit to avoid zigzag stuff
-            double stepCost = mon.Sm.StepParam; // Mov speed in tile/s
-            stepCost *= GetMonMvtSpeedBoost(2); // This would be the max possible speed this mon could have, thanks to terrain modifiers, normally 2 (swift swim etc)
-            stepCost = 1 / stepCost; // Finally, cost in seconds per tile
+            double bestStepCost = mon.Sm.StepParam; // Mov speed in tile/s
+            bestStepCost *= GetMonMvtSpeedBoost(2); // This would be the max possible speed this mon could have, thanks to terrain modifiers, normally 2 (swift swim etc), there probably won't be higher terrain-based speed multipliers than this
+            bestStepCost = 1 / bestStepCost; // Finally, cost in seconds per tile
             RaycastParams moveParams = new RaycastParams()
             {
                 maxL = 1,
@@ -317,6 +317,7 @@ namespace GameSimulator
             };
             double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / mon.Sm.StateParam : 0; // How much more time this mon has to go to charge their moves
             double remainingTimeOut = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity; // How much time I have before I can't use the move at all
+            if (remainingTimeOut > bestStepCost && remainingMoveChargeTime < bestStepCost) remainingMoveChargeTime = bestStepCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing
             // A* and actual search and determining winner
             Dictionary<Vector2D, double> tileStats = [];
             TargetingContext bestTargetingContext = null;
@@ -329,7 +330,7 @@ namespace GameSimulator
                 double goalTotalCost = double.PositiveInfinity; // If unreachable, unfortunately will have inf cost
                 // Do a* stuff
                 PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
-                double heuristic = stepCost * (startCoord - goal.Coord).LinfModule; // A*!
+                double heuristic = bestStepCost * (startCoord - goal.Coord).LinfModule; // A*!
                 frontier.Enqueue(startCoord, heuristic);
                 tileStats[startCoord] = 0;
                 Dictionary<Vector2D, Vector2D> pathTrackingHelper = [];
@@ -342,24 +343,27 @@ namespace GameSimulator
                         goalTotalCost = nextCost;
                         break;
                     }
+                    double tileCost = mon.Sm.StepParam; // Mov speed in tile/s
+                    // TODO: check speed modifiers for this tile
+                    tileCost = 1 / bestStepCost;
 
                     foreach (Direction nextDir in _allDirections) // Check all movements to next tiles
                     {
                         foreach (Tile adjTile in RaycastDirection(nextTile, nextDir, moveParams)) // It says foreach but it's actually a l=1 raycast for adjacency
                         {
-                            double candidateCost = stepCost;
+                            double candidateCost = tileCost;
                             if (!CoordIsUsable(adjTile.Coord, startCoord))
                             {
                                 if (CanPlanPathOverTile(adjTile.Coord))
                                 {
-                                    candidateCost *= 10; // Basically, try your best to path somewhere else but if not possible can continue here. Penalize time by say 10
+                                    candidateCost *= PLAN_OVER_INSTANCE_PENALTY; // Basically, try your best to path somewhere else but if not possible can continue here. Penalize time by say 10
                                 }
                                 else // If tile unusable, just move to the next, won't add here
                                 {
                                     continue;
                                 }
                             }
-                            if (nextDir != facingDir)
+                            if (nextDir != facingDir) // TODO: This depends on nature
                             {
                                 candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
                             }
@@ -369,7 +373,7 @@ namespace GameSimulator
                             {
                                 pathTrackingHelper[adjTile.Coord] = (nextTile == startCoord) ? adjTile.Coord : pathTrackingHelper[nextTile];
                                 tileStats[adjTile.Coord] = newCost;
-                                heuristic = stepCost * (adjTile.Coord - goal.Coord).LinfModule; // A*!
+                                heuristic = bestStepCost * (adjTile.Coord - goal.Coord).LinfModule; // A*!
                                 frontier.Enqueue(adjTile.Coord, newCost + heuristic);
                             }
                         }

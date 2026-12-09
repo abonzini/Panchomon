@@ -4,6 +4,15 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
+        bool _gridDrawdebug = false;
+        /// <summary>
+        /// Sets whether there'll be a grid draw debug or not
+        /// </summary>
+        /// <param name="debug"></param>
+        public void SetGridDrawDebug(bool debug)
+        {
+            _gridDrawdebug = debug;
+        }
         /// <summary>
         /// Gets a font color given a background color
         /// </summary>
@@ -36,33 +45,36 @@ namespace GameSimulator
         /// Draws the game grid as is currently visible, with its elements
         /// </summary>
         /// <param name="description">What to print in the end</param>
-        void DrawGrid(string description = "")
+        void DebugDrawGrid(string description = "")
         {
-            Console.Clear();
-            int xSize = _grid.GetLength(0);
-            int ySize = _grid.GetLength(1);
-            for (int i = 0; i < xSize; i++)
+            if (_gridDrawdebug)
             {
-                for (int j = 0; j < ySize; j++)
+                Console.Clear();
+                int xSize = _grid.GetLength(0);
+                int ySize = _grid.GetLength(1);
+                for (int i = 0; i < xSize; i++)
                 {
-                    Tile nextTile = _grid[i, j];
-                    if (nextTile != null)
+                    for (int j = 0; j < ySize; j++)
                     {
-                        // First, the grid
-                        Console.BackgroundColor = nextTile.Surface.DebugColor;
-                        Console.ForegroundColor = GetFontColor(nextTile.Surface.DebugColor);
-                        Console.SetCursorPosition(i, j);
-                        char objectDebug = (nextTile.Occupier != null) ? nextTile.Occupier.DebugChar : ' ';
-                        Console.Write(objectDebug);
+                        Tile nextTile = _grid[i, j];
+                        if (nextTile != null)
+                        {
+                            // First, the grid
+                            Console.BackgroundColor = nextTile.Surface.DebugColor;
+                            Console.ForegroundColor = GetFontColor(nextTile.Surface.DebugColor);
+                            Console.SetCursorPosition(i, j);
+                            char objectDebug = (nextTile.Occupier != null) ? nextTile.Occupier.DebugChar : ' ';
+                            Console.Write(objectDebug);
+                        }
                     }
                 }
-            }
-            Console.BackgroundColor = ConsoleColor.Black;
-            Console.ForegroundColor = ConsoleColor.White;
-            Console.SetCursorPosition(0, ySize + 1);
-            if (!string.IsNullOrWhiteSpace(description))
-            {
-                Console.WriteLine($"[{_ellapsedTime:0.####}]" + description);
+                Console.BackgroundColor = ConsoleColor.Black;
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.SetCursorPosition(0, ySize + 1);
+                if (!string.IsNullOrWhiteSpace(description))
+                {
+                    Console.WriteLine(description);
+                }
             }
         }
     }

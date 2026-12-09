@@ -70,7 +70,7 @@ namespace Gameplay.GameplayElements
             {
                 effect += " Additionally, this item will be consumed in a player's inventory before any other move disks, so the player can keep their more valuable disks.";
             }
-            return effect; // TODO: later on the json will contain a special field with this string, and will be printed here
+            return effect;
         }
         public PokemonType GetCramType()
         {
