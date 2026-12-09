@@ -30,7 +30,7 @@ namespace Gameplay.GameEngine
         public List<Ability> ActiveAbilities = new List<Ability>();
         public HeldItem ActiveHeldItem = null;
         // Fields that are reset or calculated during battle
-        public List<Move> ShuffledMoves;
+        public List<int> ShuffledMoveIndices;
         public int NextMovePicker = 0;
         public PokemonSpecies SpeciesOverride = null;
         // Functions

@@ -34,13 +34,14 @@
     public class InstanceStateMachine
     {
         // State machine
+        public Direction Facing = Direction.NONE; // Where is the entity facing (if any)
         public InstanceState State = InstanceState.START_PHASE;
         public double StateParam = 0; // Some states keep this as the start value (time) others have a set time value so they just use this as a param
         public double StateCounter = 0;
+        public Direction InterruptedFacing = Direction.NONE;
         public InstanceState InterruptedState = InstanceState.NONE; // For states that are interrupted like flinch, etc
         public double InterruptedStateCounter = 0;
         // Location, targeting and movement related
-        public Direction Facing = Direction.NONE; // Where is the entity facing (if any)
         public Direction MovementDirection = Direction.NONE; // Where is the entity moving towards
         public double StepParam = 0; // In steps per second
         public double StepPercentage = 0; // When reaches 1, a step is performed

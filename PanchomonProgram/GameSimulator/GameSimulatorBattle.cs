@@ -129,7 +129,7 @@ namespace GameSimulator
             if (mon == null)
             {
                 // If not null, can then initialize it
-                mon.ShuffledMoves = [.. mon.ActiveMoves];
+                mon.ShuffledMoveIndices = [.. Enumerable.Range(0, mon.ActiveMoves.Count)];
                 RefreshMonMoves(mon);
                 // Then create a state machine for the mon and add into db
                 _ingameMonInstances.Add(mon);
@@ -151,7 +151,7 @@ namespace GameSimulator
         /// <param name="mon">Which mon to reset</param>
         void RefreshMonMoves(PokemonInstance mon)
         {
-            GeneralUtilities.ShuffleList([.. mon.ShuffledMoves], _rng); // Shuffle the moves and reset the picker index
+            GeneralUtilities.ShuffleList(mon.ShuffledMoveIndices, _rng); // Shuffle the moves and reset the picker index
             mon.NextMovePicker = 0;
         }
         /// <summary>
@@ -218,6 +218,15 @@ namespace GameSimulator
         #endregion
         #region State Machine Update
         /// <summary>
+        /// Gets the move currently selected by a mon
+        /// </summary>
+        /// <param name="mon">Which mon</param>
+        /// <returns>The move currently selected</returns>
+        Move FetchMonCurrentMove(PokemonInstance mon)
+        {
+            return mon.ActiveMoves[mon.ShuffledMoveIndices[mon.NextMovePicker]];
+        }
+        /// <summary>
         /// Updates the state of a specific mon, including analyzing the state machine thoroughly
         /// </summary>
         /// <param name="instance">Instance to update</param>
@@ -233,7 +242,7 @@ namespace GameSimulator
                 {
                     // Unit (now obviously a mon) can move, find all the potential targets and areas
                     PokemonInstance mon = (PokemonInstance)instance;
-                    Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, mon.ShuffledMoves[mon.NextMovePicker]); // This will find where mon can go/be to hit its move
+                    Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
                     TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
                     mon.Sm.Target = chosenTarget.Target;
                     mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
@@ -253,6 +262,16 @@ namespace GameSimulator
             return instance.Sm.GetNextUpdateTime();
         }
         /// <summary>
+        /// Clears the interrupt state to NONE (avoid bugs?)
+        /// </summary>
+        /// <param name="sm"></param>
+        void CleanInterruptState(InstanceStateMachine sm)
+        {
+            sm.InterruptedFacing = Direction.NONE;
+            sm.InterruptedState = InstanceState.NONE;
+            sm.InterruptedStateCounter = 0;
+        }
+        /// <summary>
         /// Executes a state from a given state machine, i.e. engine does what's expected from this state, if anything
         /// </summary>
         /// <param name="instance">id of entity whose state updates</param>
@@ -270,7 +289,7 @@ namespace GameSimulator
                         // Time to switch into prep state, with the mon charging a move and all that
                         newState = InstanceState.PREPARATION;
                         PokemonInstance mon = (PokemonInstance)instance;
-                        if (mon.NextMovePicker > mon.ShuffledMoves.Count) // If already cycled, then need to start all over
+                        if (mon.NextMovePicker > mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
                         {
                             RefreshMonMoves(mon);
                         }
@@ -297,7 +316,7 @@ namespace GameSimulator
                     {
                         // Mon (confirmed to be, in this state), will search to target something
                         PokemonInstance mon = (PokemonInstance)instance;
-                        Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, mon.ShuffledMoves[mon.NextMovePicker]); // This will find where mon can go/be to hit its move
+                        Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
                         TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
                         if (chosenTarget.Coord == instance.AssociatedTile.Coord) // Move can now be performed, mon is in the correct placeand is able to go!
                         {
@@ -319,6 +338,13 @@ namespace GameSimulator
                     break;
                 case InstanceState.USING_MOVE:
                     // TODO: actually use the move, the game state machine takes charge here and notifies
+                    // For now it's clearly a dumb thing that doesn't even perform the move (next thing to do) nor does move flowchart
+                    Console.WriteLine($"Using {FetchMonCurrentMove((PokemonInstance)instance)}"); // The most horrid TODO ever
+                    instance.Sm.StateCounter -= updateDelta;
+                    if (instance.Sm.StateCounter <= 0) // Move to end phase, nothing to do here
+                    {
+                        newState = InstanceState.MOVE_FINISHED;
+                    }
                     break;
                 case InstanceState.MOVE_FINISHED:
                     instance.Sm.StateCounter -= updateDelta;
@@ -333,8 +359,10 @@ namespace GameSimulator
                     {
                         // TODO Check with move if it's ok to restore, or instead jump elsewhere
                         newState = instance.Sm.InterruptedState; // Nothing happened here lmao
+                        instance.Sm.Facing = instance.Sm.InterruptedFacing;
                         instance.Sm.State = newState; // Restore state as if nothing happened
                         instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter;
+                        CleanInterruptState(instance.Sm);
                     }
                     break;
                 case InstanceState.KNOCKBACK:
@@ -368,6 +396,7 @@ namespace GameSimulator
                         {
                             newState = InstanceState.START_PHASE;
                         }
+                        CleanInterruptState(instance.Sm);
                     }
                     break;
                 case InstanceState.AUTO_ADVANCE: // Very similar states, move until end and then will need to ask whichever move decided to do this
@@ -387,7 +416,9 @@ namespace GameSimulator
                     break;
                 case InstanceState.NONE: // For inactive objects and the sort
                     break; // Does nothing
-                default: // Unrecognised or unimplemented states go here and will throw until i do something about them
+                // Move/Logic based states also do nothing but need to be constantly notifying the move/owner in order to eventually get unstuck from this
+                // Unrecognised or unimplemented states go here and will throw until i do something about them
+                default:
                     throw new Exception($"State {newState} not implemented");
             }
             return newState;
@@ -401,16 +432,18 @@ namespace GameSimulator
             switch (instance.Sm.State)
             {
                 case InstanceState.START_PHASE:
-                    instance.Sm.StateCounter = 0; // State will end next frame
+                    instance.Sm.StateParam = 0;
+                    instance.Sm.StateCounter = 0;
                     break;
                 case InstanceState.END_PHASE:
-                    instance.Sm.StateCounter = 0; // State will end next frame
+                    instance.Sm.StateParam = 0;
+                    instance.Sm.StateCounter = 0;
                     break;
                 case InstanceState.PREPARATION:
                     // Prepare state to use movement, with chargin amount being the move bars needed and speed dependent, also restart movement
                     instance.Sm.StepPercentage = 0;
                     PokemonInstance mon = (PokemonInstance)instance;
-                    mon.Sm.StateCounter = mon.ShuffledMoves[mon.NextMovePicker].Bars;
+                    mon.Sm.StateCounter = FetchMonCurrentMove(mon).Bars;
                     mon.Sm.StateParam = GetMonMoveChargeSpeed(mon);
                     break;
                 case InstanceState.TARGETING:
@@ -427,6 +460,8 @@ namespace GameSimulator
                 case InstanceState.JUMPING:
                 case InstanceState.BULLDOZING:
                 case InstanceState.NONE:
+                    instance.Sm.StateParam = 0; // By default these will have state counters of 0 so will just insta skip unless move overrides these
+                    instance.Sm.StateCounter = 0;
                     break;
                 default: // Unknown and unhandled states need to be consciously added
                     throw new Exception($"State {instance.Sm.State} not implemented");
