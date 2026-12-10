@@ -112,7 +112,7 @@ namespace Gameplay.GameplayElementsContainer
                     }
                 }
                 // Then, abilities. Try enabling them
-                for (int i = 0; i < mon.Abilities.Length; i++)
+                for (int i = 1; i < mon.Abilities.Length; i++)
                 {
                     if (mon.Abilities[i] != null && !mon.AbilityActive[i]) // A valid disabled ability can flip to active
                     {

@@ -1,0 +1,32 @@
+{
+  "OngoingTournament": {
+    "$type": "PanchomonBackend.ElimTournament, PanchomonBackend",
+    "RoundHistory": null,
+    "DirectoryPath": "C:\\Users\\augus\\Documents\\Panchomon\\PanchomonBackEnd",
+    "RngSeed": 1115191371,
+    "Constraints": [
+      {
+        "AllConstraints": [],
+        "Operation": "OR"
+      }
+    ],
+    "ParticipantSeedAndMonSeed": [
+      {
+        "Item1": "Fimmy",
+        "Item2": 396910105,
+        "Item3": 2072013405
+      },
+      {
+        "Item1": "Paradox Hera",
+        "Item2": 382858144,
+        "Item3": 1125577095
+      }
+    ],
+    "SeedSlots": [],
+    "FirstPrizeStr": "",
+    "SecondPrizeStr": "",
+    "ConsolationPrizeStr": "",
+    "Field": "Standard Dirt Stadium"
+  },
+  "DirectoryPath": "C:\\Users\\augus\\Documents\\Panchomon\\PanchomonBackEnd"
+}

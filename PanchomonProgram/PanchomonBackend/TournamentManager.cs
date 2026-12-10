@@ -251,7 +251,7 @@ namespace PanchomonBackend
                     AssociatedEntity = nextTrainerEntity,
                     MaxMonsInField = GameplayElementsContainer.DEFAULT_BATTLE_NMONS,
                 };
-                nextTrainerInstance.PokemonInTeam = [.. nextTrainerEntity.Pokemon.Select(p => new PokemonInstance(nextTrainerInstance, p, new Random(pokemonRng.Next()))).Take(GameplayElementsContainer.DEFAULT_BATTLE_NMONS)];
+                nextTrainerInstance.PokemonInTeam = [.. nextTrainerEntity.Pokemon.Select(p => new PokemonInstance(nextTrainerInstance, p, pokemonRng)).Take(GameplayElementsContainer.DEFAULT_BATTLE_NMONS)];
                 nextTrainerEntity.EquippedJewelry?.ApplyStatBoosts(nextTrainerInstance); // Apply jewelry boosts to instance if exist
                 _participants.Add(nextTrainerInstance);
             }

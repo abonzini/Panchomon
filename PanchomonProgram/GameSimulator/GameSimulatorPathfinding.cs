@@ -1,40 +1,8 @@
 ﻿using Gameplay.GameEngine;
 using Gameplay.GameplayElements;
-using Utilities;
 
 namespace GameSimulator
 {
-    /// <summary>
-    /// Class to use as a location target for planning movement
-    /// </summary>
-    internal class TargetingContext : IEquatable<TargetingContext>
-    {
-        public readonly Vector2D Coord;
-        public readonly Direction Dir;
-        public readonly PhysicalInstance Target;
-        public TargetingContext(Vector2D coord, Direction dir, PhysicalInstance target)
-        {
-            Coord = coord;
-            Dir = dir;
-            Target = target;
-        }
-        public bool Equals(TargetingContext other)
-        {
-            return (Coord == other.Coord) && (Dir == other.Dir) && (Target == other.Target);
-        }
-        public override bool Equals(object obj)
-        {
-            return Equals(obj as TargetingContext);
-        }
-        public override int GetHashCode()
-        {
-            HashCode code = new HashCode();
-            code.Add(Coord);
-            code.Add(Dir);
-            code.Add(Target);
-            return code.ToHashCode();
-        }
-    }
     public partial class GameSimulator
     {
         /// <summary>
@@ -82,16 +50,14 @@ namespace GameSimulator
             Vector2D casterTile = caster.AssociatedTile.Coord;
             if (move.TargetingMode == null) // Moves that have no targets can be done wherever tf they want
             {
-                foreach (Vector2D coord in GetAllUsableCoordsInField(casterTile))
-                {
-                    GeneralUtilities.AddtemToCountDictionary(result, new TargetingContext(coord, Direction.NONE, null), 1); // Adds the tile with a random meaningless BP to the options
-                }
+                result[new TargetingContext(casterTile, Direction.NONE, null)] = 1; // Caster does not need to move so it's the only option
+                // TODO foreach (Vector2D coord in GetAllUsableCoordsInField(casterTile)) and judge all tiles, see if any is "nice" for the mon e.g. any that increases charge speed, in that case these will be better, and will be the place where caster goes to kill time
             }
             else // If targeting, need to get proper targets and tile locations
             {
                 HashSet<PhysicalInstance> enemies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team != caster.AssociatedTrainer.Team)]; // All the mons not from team. Save here so that knockback effects can add up even if throwing object/ally
-                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team != caster.AssociatedTrainer.Team)]; // All allied  including meself mons
-                HashSet<PhysicalInstance> movableObjects = move.TargetingMode.KnockBackDirection.Any(kb => kb != Direction.NONE) ? [.. _otherInstances.Where(o => !o.Immovable)] : []; // For moves that can have a knockback, will consider movable objects also a valid target to calculate them
+                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team == caster.AssociatedTrainer.Team)]; // All allied  including meself mons
+                HashSet<PhysicalInstance> movableObjects = (move.TargetingMode.KnockBackDirection != null && move.TargetingMode.KnockBackDirection.Any(kb => kb != Direction.NONE)) ? [.. _otherInstances.Where(o => !o.Immovable)] : []; // For moves that can have a knockback, will consider movable objects also a valid target to calculate them
                 HashSet<PhysicalInstance> targets = [.. enemies, .. allies.Where(m => m != caster), .. movableObjects]; // Will try to target all except self, objects too if they're useful
                 List<Direction> directionsToCheck = move.TargetingMode.Mode switch // Check nothing or all dirs depending on wtf the move does
                 {
@@ -123,15 +89,15 @@ namespace GameSimulator
                     for (int i = 0; i < move.TargetingMode.TilesAffected.Count; i++) // Check each affected tile
                     {
                         // For this tile, check the BP and knockback
-                        double bp = move.TargetingMode.BpApplied.Count switch
+                        double bp = move.TargetingMode.BpApplied?.Count switch
                         {
-                            0 => 1,
+                            null or 0 => 1,
                             1 => move.TargetingMode.BpApplied[0],
                             _ => move.TargetingMode.BpApplied[i],
                         };
-                        Direction kb = move.TargetingMode.KnockBackDirection.Count switch
+                        Direction kb = move.TargetingMode.KnockBackDirection?.Count switch
                         {
-                            0 => Direction.NONE,
+                            null or 0 => Direction.NONE,
                             1 => move.TargetingMode.KnockBackDirection[0],
                             _ => move.TargetingMode.KnockBackDirection[i],
                         };
@@ -193,10 +159,11 @@ namespace GameSimulator
                                         Vector2D nextCasterTile = target.AssociatedTile.Coord + (longDelta * forwardOffset) + (latDelta * latOffset);
                                         // Now I know where caster would be standing, so use this as the basis for calculating damage
                                         Direction casterDirection = GetOppositeDirection(direction);
-                                        result.Add(
-                                            new TargetingContext(nextCasterTile, casterDirection, target), // This is where the caster will be targeting
-                                            GetMoveAreaDamage(nextCasterTile, casterDirection) // And this is the value of dealt damage
-                                            );
+                                        double resultingDamage = GetMoveAreaDamage(nextCasterTile, casterDirection);
+                                        if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                        {
+                                            result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
+                                        }
                                     }
                                 }
                                 break;
@@ -218,8 +185,11 @@ namespace GameSimulator
                                                 Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
                                                 Direction arrowDirection = GetFacingDirection(arrow);
                                                 // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
-                                                result.Add(new TargetingContext(nextStandingTile, arrowDirection, target),
-                                                    GetMoveAreaDamage(target.AssociatedTile.Coord, arrowDirection));
+                                                double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, arrowDirection);
+                                                if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                                {
+                                                    result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
+                                                }
                                             }
                                         }
                                     }
@@ -239,8 +209,11 @@ namespace GameSimulator
                                         {
                                             // Move CAN be casted here and will hit opp with such direction
                                             Direction targetingDir = GetOppositeDirection(direction);
-                                            result.Add(new TargetingContext(tileCoord, targetingDir, target),
-                                                    GetMoveAreaDamage(target.AssociatedTile.Coord, targetingDir));
+                                            double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, targetingDir);
+                                            if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                            {
+                                                result.Add(new TargetingContext(tileCoord, targetingDir, target), resultingDamage);
+                                            }
                                         }
                                         else // Otherwise there's no point in continuing the raycast as we won't go through these things anyway
                                         {
@@ -275,8 +248,11 @@ namespace GameSimulator
                                                 {
                                                     if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
                                                     {
-                                                        result.Add(new TargetingContext(casterCoord, dir, target), // Add damage calc assuming I hit target
-                                                            GetMoveAreaDamage(target.AssociatedTile.Coord, dir));
+                                                        double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, dir);
+                                                        if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                                        {
+                                                            result.Add(new TargetingContext(casterCoord, dir, target), resultingDamage);
+                                                        }
                                                     }
                                                     else // Otherwise there's no point in continuing the raycast as the projectile won't reach the target (maybe some other target, calculated elsewhere
                                                     {
@@ -320,7 +296,8 @@ namespace GameSimulator
             if (remainingTimeOut > bestStepCost && remainingMoveChargeTime < bestStepCost) remainingMoveChargeTime = bestStepCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing
             // A* and actual search and determining winner
             Dictionary<Vector2D, double> tileStats = [];
-            TargetingContext bestTargetingContext = null;
+            tileStats[startCoord] = 0;
+            TargetingContext bestTargetingContext = new TargetingContext(startCoord, facingDir, null); // If no good options, mon will just stay sill, better than hitting friends
             double bestScore = -double.Epsilon; // A path of 0 is still the best path even if mon won't be able to succeed
             Vector2D bestNextTile = startCoord;
             foreach (KeyValuePair<TargetingContext, double> goalKvp in tileCandidatesEffect) // Check each candidate
@@ -330,13 +307,17 @@ namespace GameSimulator
                 double goalTotalCost = double.PositiveInfinity; // If unreachable, unfortunately will have inf cost
                 // Do a* stuff
                 PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
-                double heuristic = bestStepCost * (startCoord - goal.Coord).LinfModule; // A*!
-                frontier.Enqueue(startCoord, heuristic);
-                tileStats[startCoord] = 0;
+                double heuristic;
+                foreach (Vector2D exploredNode in tileStats.Keys) // Regenerate frontier so the next goals are a bit better
+                {
+                    heuristic = bestStepCost * (exploredNode - goal.Coord).LinfModule;
+                    frontier.Enqueue(startCoord, heuristic + tileStats[exploredNode]);
+                }
                 Dictionary<Vector2D, Vector2D> pathTrackingHelper = [];
                 pathTrackingHelper.Add(startCoord, startCoord);
                 while (frontier.TryDequeue(out Vector2D nextTile, out _)) // Infinite loop unless the frontier doesn't contain any more candidates?!
                 {
+                    DebugDrawGrid("A*", [.. tileStats.Keys]);
                     double nextCost = tileStats[nextTile];
                     if (nextTile == goal.Coord) // If the system arrived to goal, i finished
                     {
@@ -345,7 +326,7 @@ namespace GameSimulator
                     }
                     double tileCost = mon.Sm.StepParam; // Mov speed in tile/s
                     // TODO: check speed modifiers for this tile
-                    tileCost = 1 / bestStepCost;
+                    tileCost = 1 / tileCost;
 
                     foreach (Direction nextDir in _allDirections) // Check all movements to next tiles
                     {
@@ -373,7 +354,7 @@ namespace GameSimulator
                             {
                                 pathTrackingHelper[adjTile.Coord] = (nextTile == startCoord) ? adjTile.Coord : pathTrackingHelper[nextTile];
                                 tileStats[adjTile.Coord] = newCost;
-                                heuristic = bestStepCost * (adjTile.Coord - goal.Coord).LinfModule; // A*!
+                                heuristic = bestStepCost * (adjTile.Coord - goal.Coord).LinfModule;
                                 frontier.Enqueue(adjTile.Coord, newCost + heuristic);
                             }
                         }
@@ -393,6 +374,7 @@ namespace GameSimulator
             }
             // Finally, explored all possible goals
             Direction directionToFace = (bestNextTile == startCoord) ? bestTargetingContext.Dir : GetFacingDirection(bestNextTile - startCoord); // If mon already in best location, copy the location of target, otherwise face for movement
+            if (directionToFace == Direction.NONE) directionToFace = facingDir; // Make the mon face somewhere damn it
             return new TargetingContext(bestNextTile, directionToFace, bestTargetingContext.Target); // Return both the best next step for a mon, as well as the target we're aiming for and the dir to lock in to, bestStartingTile will tell us where we need to be
         }
     }

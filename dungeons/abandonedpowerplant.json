@@ -384,8 +384,8 @@
             "EncounterFailureString": "Yikes! Better be careful.",
             "Params": [
                 "Paralysis",
-                5,
-                10
+                1,
+                1
             ]
         },
         {

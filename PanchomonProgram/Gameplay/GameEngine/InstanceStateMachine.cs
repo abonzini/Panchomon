@@ -30,6 +30,41 @@
         PROJECTILE /// This is only used by inanimate objects like projectiles
     }
     /// <summary>
+    /// Class to use as a location target for planning movement
+    /// </summary>
+    public class TargetingContext : IEquatable<TargetingContext>
+    {
+        public readonly Vector2D Coord;
+        public readonly Direction Dir;
+        public readonly PhysicalInstance Target;
+        public TargetingContext(Vector2D coord, Direction dir, PhysicalInstance target)
+        {
+            Coord = coord;
+            Dir = dir;
+            Target = target;
+        }
+        public bool Equals(TargetingContext other)
+        {
+            return (Coord == other.Coord) && (Dir == other.Dir) && (Target == other.Target);
+        }
+        public override bool Equals(object obj)
+        {
+            return Equals(obj as TargetingContext);
+        }
+        public override int GetHashCode()
+        {
+            HashCode code = new HashCode();
+            code.Add(Coord);
+            code.Add(Dir);
+            code.Add(Target);
+            return code.ToHashCode();
+        }
+        public override string ToString()
+        {
+            return $"{Coord} -> {Dir} -> {Target}";
+        }
+    }
+    /// <summary>
     /// State machine that describes all an entity needs. All durations are in seconds
     /// </summary>
     public class InstanceStateMachine
@@ -46,7 +81,7 @@
         public Direction MovementDirection = Direction.NONE; // Where is the entity moving towards
         public double StepParam = 0; // In steps per second
         public double StepPercentage = 0; // When reaches 1, a step is performed
-        public PhysicalInstance Target; // Keeps track of what mon is targeting, normally would be dynamic but some natures and abilities are fixated
+        public TargetingContext Target; // Keeps track of what mon is targeting, normally would be dynamic but some natures and abilities are fixated
         // Others
         public Dictionary<SmVariable, int> AuxVariables = []; // Keeps a list of variables that may become useful for special effects and the sort, used by moves and stuff
         /// <summary>

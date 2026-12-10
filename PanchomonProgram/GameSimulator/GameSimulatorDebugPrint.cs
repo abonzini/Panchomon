@@ -4,7 +4,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
-        bool _gridDrawdebug = false;
+        bool _gridDrawdebug = true;
         /// <summary>
         /// Sets whether there'll be a grid draw debug or not
         /// </summary>
@@ -45,7 +45,7 @@ namespace GameSimulator
         /// Draws the game grid as is currently visible, with its elements
         /// </summary>
         /// <param name="description">What to print in the end</param>
-        void DebugDrawGrid(string description = "")
+        void DebugDrawGrid(string description = "", HashSet<Vector2D> specialTiles = null)
         {
             if (_gridDrawdebug)
             {
@@ -61,6 +61,7 @@ namespace GameSimulator
                         {
                             // First, the grid
                             Console.BackgroundColor = nextTile.Surface.DebugColor;
+                            if (specialTiles != null && specialTiles.Contains(nextTile.Coord)) Console.BackgroundColor = ConsoleColor.Red;
                             Console.ForegroundColor = GetFontColor(nextTile.Surface.DebugColor);
                             Console.SetCursorPosition(i, j);
                             char objectDebug = (nextTile.Occupier != null) ? nextTile.Occupier.DebugChar : ' ';

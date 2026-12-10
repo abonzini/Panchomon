@@ -36,6 +36,7 @@ namespace GameSimulator
             while (!battleFinished)
             {
                 _ellapsedTime += nextTimeDelta; // Update clock
+                DebugDrawGrid($"[{_ellapsedTime}]");
                 // Update all mons
                 double thisDelta = nextTimeDelta;
                 nextTimeDelta = float.MaxValue;
@@ -87,7 +88,7 @@ namespace GameSimulator
                 }
             }
             bool gameContinues = _activeTrainers.Select(t => t.Team).Distinct().Count() > 1; // Game still on as long as there's more than 1 team still in the fight
-            gameContinues &= (_parameters.FocusedSide != Side.ALL) && !_activeTrainers.Any(t => t.Team == _parameters.FocusedSide); // Game will stop also if there's a focused side and no more trainer of this side
+            gameContinues &= (_parameters.FocusedSide == Side.ALL) || _activeTrainers.Any(t => t.Team == _parameters.FocusedSide); // Game will stop also if there's a focused side and no more trainer of this side
             return gameContinues;
         }
         /// <summary>
@@ -104,11 +105,14 @@ namespace GameSimulator
                 PokemonInstance nextMon = PrepareTrainersNextMon(trainer);
                 if (nextMon != null) // If there's a valid mon to add, do so
                 {
-                    Tile validTile = thisTrainersLaunchpad.Select(l => GetTileIfValid(l)).Where(t => t != null && t.Occupier == null).FirstOrDefault(); // Gets the first unoccupied valid tile
+                    Tile validTile = thisTrainersLaunchpad.Select(GetTileIfValid).Where(t => t != null && t.Occupier == null).FirstOrDefault(); // Gets the first unoccupied valid tile
                     if (validTile == null) throw new Exception("No more tile to place Pokemon, this should not happen!");
                     // Apply mon to tile and tile to mon
                     validTile.Occupier = nextMon;
                     nextMon.AssociatedTile = validTile;
+                    // Make the mon look center of field
+                    nextMon.Sm.Facing = GetRelativeDirectionToPartition(validTile.Coord, Direction.CENTER_LINEAR_ABS, GetMasterPartition());
+                    nextMon.Sm.MovementDirection = GetRelativeDirectionToPartition(validTile.Coord, Direction.CENTER_LINEAR_ABS, GetMasterPartition());
                     nMons++;
                 }
                 else // No mon to add
@@ -126,7 +130,7 @@ namespace GameSimulator
         PokemonInstance PrepareTrainersNextMon(TrainerInstance trainer)
         {
             PokemonInstance mon = trainer.PokemonInTeam.Where(p => p.HpPercent > 0 && !_ingameMonInstances.Contains(p)).FirstOrDefault(); // Get all mons that can actually fight and not already init
-            if (mon == null)
+            if (mon != null)
             {
                 // If not null, can then initialize it
                 mon.ShuffledMoveIndices = [.. Enumerable.Range(0, mon.ActiveMoves.Count)];
@@ -172,7 +176,7 @@ namespace GameSimulator
                     launchpadValidCoords.Add((x, y));
                 }
             }
-            if (side == Side.LEFT || side == Side.RIGHT)
+            else if (side == Side.LEFT || side == Side.RIGHT)
             {
                 int x = (teamsLaunchpad.EndX + teamsLaunchpad.BegX) / 2; // Get the x point (fixed)
                 for (int y = teamsLaunchpad.EndY; y >= teamsLaunchpad.BegY; y--) // Iterate but on the reverse (makes sense visually!)
@@ -189,27 +193,33 @@ namespace GameSimulator
             {
                 // No idea if this works for any number though...
                 List<Vector2D> arrangedCoords = [];
-                for (int level = 0; arrangedCoords.Count < launchpadValidCoords.Count; level++) // Add each level in a bsp-ish way
+                List<List<Vector2D>> leftSideChunks;
+                // Begin by creating initial seed list of leftchunk, which is centermost thing removed if list odd, otherwise just split
+                int midway = launchpadValidCoords.Count / 2; // Get index of middle and beginning of right side
+                if (launchpadValidCoords.Count % 2 != 0)
                 {
-                    List<Vector2D> thisLevelList = [];
-                    int n = 1 << level;
-                    int offset = (launchpadValidCoords.Count - 1) / (n << 1); // Offset is half of the current chunk
-                    int step = (launchpadValidCoords.Count - 1) / n;
-                    for (int i = offset; i < launchpadValidCoords.Count; i += step) // Iterate while i still have element to check
+                    arrangedCoords.Add(launchpadValidCoords[midway]);
+                }
+                leftSideChunks = [[.. launchpadValidCoords[..midway]]]; // Begin with a single midway chunk
+                while (leftSideChunks.Count > 0) // While there's chunks left
+                {
+                    List<List<Vector2D>> newLeftChunks = [];
+                    foreach (List<Vector2D> nextChunks in leftSideChunks) // Grab each chunk, split in half, add remaining to next
                     {
-                        thisLevelList.Add(launchpadValidCoords[i]); // Add next elem
-                    }
-                    // Finally, put in final list in an even symmetrical distro
-                    n = thisLevelList.Count;
-                    for (int i = 0; i < n / 2; i++)
-                    {
-                        arrangedCoords.Add(thisLevelList[i]);
-                        int sym = n - i - 1;
-                        if (i != sym) // If there's a mirror element, also add it first
+                        if (nextChunks.Count > 0) // Skip empty chunks naturally
                         {
-                            arrangedCoords.Add(thisLevelList[sym]);
+                            midway = nextChunks.Count / 2;
+                            Vector2D elem = nextChunks[midway];
+                            int idx = launchpadValidCoords.IndexOf(elem); // find the opposing one
+                            idx = launchpadValidCoords.Count - idx - 1; // Reflect
+                            arrangedCoords.Add(elem);
+                            arrangedCoords.Add(launchpadValidCoords[idx]);
+                            // Finally create the new chunks for this
+                            newLeftChunks.Add([.. nextChunks[..midway]]); // Left half
+                            newLeftChunks.Add([.. nextChunks[(midway + 1)..]]); // Right half
                         }
                     }
+                    leftSideChunks = newLeftChunks;
                 }
                 launchpadValidCoords = arrangedCoords; // ok now this is the result
             }
@@ -238,28 +248,35 @@ namespace GameSimulator
             if ((instance.Sm.State == InstanceState.TARGETING) || (instance.Sm.State == InstanceState.PREPARATION)) // If instance is allowed to plan its own movement, which for now is these states only
             {
                 instance.Sm.StepPercentage += updateDelta * instance.Sm.StepParam; // Speed times time is the distance it made
-                if (instance.Sm.StepPercentage > 1)
+                bool performStep = instance.Sm.StepPercentage >= 1;
+                if (performStep || instance.Sm.State == InstanceState.TARGETING) // meaning the mon needs to do a target
                 {
-                    // Unit (now obviously a mon) can move, find all the potential targets and areas
                     PokemonInstance mon = (PokemonInstance)instance;
                     Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
                     TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
-                    mon.Sm.Target = chosenTarget.Target;
-                    mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
-                    PerformStep(mon);
-                    instance.Sm.StepPercentage -= 1; // Will do one step only. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
+                    mon.Sm.Target = chosenTarget; // TODO smarter decisions ig
+                    if (chosenTarget.Dir != Direction.NONE) // Face to where the move needs to, either for target or step
+                    {
+                        mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
+                    }
+                    instance.Sm.StepPercentage -= 1; // Use the step action. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
+                    if (performStep && (mon.AssociatedTile.Coord != chosenTarget.Coord)) // If needs to step, and not yet in place, move
+                    {
+                        PerformStep(mon);
+                    }
                 }
             }
             // Execute whatever the current state needs to do
             InstanceState newState = ExecuteState(instance, updateDelta);
             // Finally, if there's a new state either caused by state transition, will execute its beginning (init)
+            bool forceUpdate = false;
             if (instance.Sm.State != newState)
             {
                 instance.Sm.State = newState; // Apply new state
-                StartState(instance);
+                forceUpdate = StartState(instance);
             }
             // Should be good? Return the needed update time for this sm
-            return instance.Sm.GetNextUpdateTime();
+            return forceUpdate ? 0 : instance.Sm.GetNextUpdateTime();
         }
         /// <summary>
         /// Clears the interrupt state to NONE (avoid bugs?)
@@ -314,16 +331,10 @@ namespace GameSimulator
                     break;
                 case InstanceState.TARGETING:
                     {
-                        // Mon (confirmed to be, in this state), will search to target something
+                        // Mon (confirmed to be, in this state), target should've been calculated on beginning
                         PokemonInstance mon = (PokemonInstance)instance;
-                        Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
-                        TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
-                        if (chosenTarget.Coord == mon.AssociatedTile.Coord) // Move can now be performed, mon is in the correct place and is able to go!
+                        if (mon.Sm.Target.Coord == mon.AssociatedTile.Coord) // Move can now be performed, mon is in the correct place and is able to go!
                         {
-                            if (chosenTarget.Dir != Direction.NONE) // Face to where the move needs to
-                            {
-                                instance.Sm.Facing = chosenTarget.Dir;
-                            }
                             newState = InstanceState.USING_MOVE; // TODO: At some point, this becomes more complex as we need to ask the move what to do after locking target
                         }
                         else // Otherwise just continue waiting for the opportunity
@@ -431,8 +442,10 @@ namespace GameSimulator
         /// Begins a new state in this instance, already set in sm
         /// </summary>
         /// <param name="instance">Instance to apply beginning of state</param>
-        void StartState(PhysicalInstance instance)
+        ///<returns>Whether to force update of timer when state is entered, e.g. to make an instant check (when entering targeting mode, so it avoids needing to take a step)</returns>
+        bool StartState(PhysicalInstance instance)
         {
+            bool forceRefresh = false;
             switch (instance.Sm.State)
             {
                 case InstanceState.START_PHASE:
@@ -451,6 +464,7 @@ namespace GameSimulator
                     mon.Sm.StateParam = GetMonMoveChargeSpeed(mon);
                     break;
                 case InstanceState.TARGETING:
+                    forceRefresh = true;
                     instance.Sm.StateCounter = TARGET_PHASE_TIMEOUT; // Set targeting phase timeout
                     break;
                 // States that do no extra stuff when they begin, either because their counters were already set or whatever
@@ -471,6 +485,7 @@ namespace GameSimulator
                 default: // Unknown and unhandled states need to be consciously added
                     throw new Exception($"State {instance.Sm.State} not implemented");
             }
+            return forceRefresh;
         }
         /// <summary>
         /// Makes instance perform a step in a direction
@@ -482,7 +497,7 @@ namespace GameSimulator
             bool result = false;
             Vector2D newCoord = instance.AssociatedTile.Coord + GetLongDelta(instance.Sm.MovementDirection); // Calculate new tile
             Tile newTile = GetTileIfValid(newCoord);
-            if (newTile != null && newTile.Occupier == null) // If there's a valid tile we can go to
+            if (newTile != null && (newTile.Occupier == null || !newTile.Occupier.IsSolid)) // If there's a valid tile we can go to
             {
                 // Switch tiles
                 instance.AssociatedTile.Occupier = null;

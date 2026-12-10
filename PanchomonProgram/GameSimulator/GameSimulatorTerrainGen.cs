@@ -879,20 +879,7 @@ namespace GameSimulator
                 {
                     bool absoluteRef = (dir == Direction.CENTER_HORIZONTAL_ABS || dir == Direction.CENTER_DIAGONAL_ABS || dir == Direction.CENTER_LINEAR_ABS || dir == Direction.CENTER_VERTICAL_ABS);
                     Partition partRef = absoluteRef ? GetMasterPartition() : parent;
-                    int parentMidpointX = partRef.GetAbsoluteOffset(0.5, SplitOrientation.HORIZONTAL, 1);
-                    int parentMidpointY = partRef.GetAbsoluteOffset(0.5, SplitOrientation.VERTICAL, 1);
-                    int horizDistance = midpointX - parentMidpointX;
-                    int vertDistance = midpointY - parentMidpointY;
-                    bool isLeft = horizDistance < 0;
-                    bool isAbove = vertDistance < 0;
-                    dir = dir switch
-                    {
-                        Direction.CENTER_HORIZONTAL or Direction.CENTER_HORIZONTAL_ABS => isLeft ? Direction.E : Direction.W,
-                        Direction.CENTER_VERTICAL or Direction.CENTER_VERTICAL_ABS => isAbove ? Direction.S : Direction.N,
-                        Direction.CENTER_LINEAR or Direction.CENTER_LINEAR_ABS => (Math.Abs(horizDistance) > Math.Abs(vertDistance)) ? (isLeft ? Direction.E : Direction.W) : (isAbove ? Direction.S : Direction.N),
-                        Direction.CENTER_DIAGONAL or Direction.CENTER_DIAGONAL_ABS => (isLeft) ? (isAbove ? Direction.SE : Direction.NE) : (isAbove ? Direction.SW : Direction.NW),
-                        _ => dir // This wouldn't happen
-                    };
+                    dir = GetRelativeDirectionToPartition((midpointX, midpointY), dir, partRef);
                 }
                 RaycastParams auxParams = new RaycastParams()
                 {
@@ -970,6 +957,32 @@ namespace GameSimulator
             }
             return true; // This tool is not powerful enough to know whether it partitioned space further, unfortunately. It definitely should avoid closing spaces tho
         }
+        /// <summary>
+        /// Given a partition, returns a direction relative to the desired "Diration" w.r.t. it
+        /// </summary>
+        /// <param name="where">Where to start from</param>
+        /// <param name="dir">Relative direction</param>
+        /// <param name="partRef">Reference partition</param>
+        /// <returns>A direction relative to it</returns>
+        private static Direction GetRelativeDirectionToPartition(Vector2D where, Direction dir, Partition partRef)
+        {
+            int parentMidpointX = partRef.GetAbsoluteOffset(0.5, SplitOrientation.HORIZONTAL, 1);
+            int parentMidpointY = partRef.GetAbsoluteOffset(0.5, SplitOrientation.VERTICAL, 1);
+            int horizDistance = where.X - parentMidpointX;
+            int vertDistance = where.Y - parentMidpointY;
+            bool isLeft = horizDistance < 0;
+            bool isAbove = vertDistance < 0;
+            dir = dir switch
+            {
+                Direction.CENTER_HORIZONTAL or Direction.CENTER_HORIZONTAL_ABS => isLeft ? Direction.E : Direction.W,
+                Direction.CENTER_VERTICAL or Direction.CENTER_VERTICAL_ABS => isAbove ? Direction.S : Direction.N,
+                Direction.CENTER_LINEAR or Direction.CENTER_LINEAR_ABS => (Math.Abs(horizDistance) > Math.Abs(vertDistance)) ? (isLeft ? Direction.E : Direction.W) : (isAbove ? Direction.S : Direction.N),
+                Direction.CENTER_DIAGONAL or Direction.CENTER_DIAGONAL_ABS => (isLeft) ? (isAbove ? Direction.SE : Direction.NE) : (isAbove ? Direction.SW : Direction.NW),
+                _ => dir // This wouldn't happen
+            };
+            return dir;
+        }
+
         /// <summary>
         /// Expands a specific tile corresponding to a brush. Tiles that hinder movement can't be overriden, this means no other hinderers or objects on it. Brush in this case means a surface brush
         /// </summary>
