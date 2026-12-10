@@ -154,7 +154,7 @@ namespace GameSimulator
                                 Direction kbDir = RotateClockwise(dir, GetRotationSteps(dir, kb)); // This is the KB dir where the entity will be launched, assume infinite dist
                                 RaycastParams raycastParams = new RaycastParams()
                                 {
-                                    LimitedDiagonal = hitInstance.CanSqueezeAround
+                                    LimitedDiagonal = movableObjects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
                                 };
                                 foreach (Tile kbTile in RaycastDirection(nextAffectedTile, kbDir, raycastParams)) // This will essentially make the collision happen if entering non-null tile
                                 {
@@ -216,7 +216,7 @@ namespace GameSimulator
                                             if (CoordIsUsable(nextStandingTile, casterTile) && (nextStandingTile - casterTile).LinfModule >= move.TargetingMode.MinRange) // If tile is valid and respects min distance, we move on
                                             {
                                                 Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
-                                                Direction arrowDirection = GetViewDirection(arrow);
+                                                Direction arrowDirection = GetFacingDirection(arrow);
                                                 // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
                                                 result.Add(new TargetingContext(nextStandingTile, arrowDirection, target),
                                                     GetMoveAreaDamage(target.AssociatedTile.Coord, arrowDirection));
@@ -270,7 +270,7 @@ namespace GameSimulator
                                             Vector2D casterCoord = (standingX, standingY);
                                             if (CoordIsUsable(casterCoord, casterTile)) // If caster is allowed to stand in this tile?
                                             {
-                                                Direction dir = GetViewDirection(target.AssociatedTile.Coord - casterCoord); // This is where caster will be facing
+                                                Direction dir = GetFacingDirection(target.AssociatedTile.Coord - casterCoord); // This is where caster will be facing
                                                 foreach (Tile tile in RaycastLine(casterCoord, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
                                                 {
                                                     if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
@@ -392,7 +392,8 @@ namespace GameSimulator
                 }
             }
             // Finally, explored all possible goals
-            return new TargetingContext(bestNextTile, bestTargetingContext.Dir, bestTargetingContext.Target); // Return both the best next step for a mon, as well as the target we're aiming for and the dir to lock in to, bestStartingTile will tell us where we need to be
+            Direction directionToFace = (bestNextTile == startCoord) ? bestTargetingContext.Dir : GetFacingDirection(bestNextTile - startCoord); // If mon already in best location, copy the location of target, otherwise face for movement
+            return new TargetingContext(bestNextTile, directionToFace, bestTargetingContext.Target); // Return both the best next step for a mon, as well as the target we're aiming for and the dir to lock in to, bestStartingTile will tell us where we need to be
         }
     }
 }

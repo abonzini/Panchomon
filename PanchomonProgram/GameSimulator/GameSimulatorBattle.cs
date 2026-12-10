@@ -246,7 +246,7 @@ namespace GameSimulator
                     TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
                     mon.Sm.Target = chosenTarget.Target;
                     mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
-                    // TODO perform step() which makes the mon move as part of movement direction
+                    PerformStep(mon);
                     instance.Sm.StepPercentage -= 1; // Will do one step only. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
                 }
             }
@@ -318,7 +318,7 @@ namespace GameSimulator
                         PokemonInstance mon = (PokemonInstance)instance;
                         Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
                         TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
-                        if (chosenTarget.Coord == instance.AssociatedTile.Coord) // Move can now be performed, mon is in the correct placeand is able to go!
+                        if (chosenTarget.Coord == mon.AssociatedTile.Coord) // Move can now be performed, mon is in the correct place and is able to go!
                         {
                             if (chosenTarget.Dir != Direction.NONE) // Face to where the move needs to
                             {
@@ -370,14 +370,17 @@ namespace GameSimulator
                     if (instance.Sm.StateCounter <= 0) // Time to do knockback step
                     {
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
-                        // TODO Perform knockback step, if crashed here, also notify
+                        bool step = PerformStep(instance);
                         instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
-                        if (!instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
+                        if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Restoration like when flinching
                             newState = instance.Sm.InterruptedState;
+                            instance.Sm.Facing = instance.Sm.InterruptedFacing;
                             instance.Sm.State = newState;
                             instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter;
+                            CleanInterruptState(instance.Sm);
+
                         }
                     }
                     break;
@@ -399,16 +402,17 @@ namespace GameSimulator
                         CleanInterruptState(instance.Sm);
                     }
                     break;
-                case InstanceState.AUTO_ADVANCE: // Very similar states, move until end and then will need to ask whichever move decided to do this
+                case InstanceState.GROUND_CHARGE: // Very similar states, move until end and then will need to ask whichever move decided to do this
                 case InstanceState.JUMPING:
                 case InstanceState.BULLDOZING:
+                case InstanceState.PROJECTILE:
                     instance.Sm.StateCounter -= updateDelta;
                     if (instance.Sm.StateCounter <= 0) // Time to do step
                     {
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
-                        // TODO Perform step, if crashed here, also notify etc
+                        bool step = PerformStep(instance);
                         instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
-                        if (!instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingMvt) || remainingMvt == 0) // Restore if reached end or for some reason there's no more kb
+                        if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingMvt) || remainingMvt == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Notify end of state, otherwise this is an infinite loop
                         }
@@ -456,9 +460,10 @@ namespace GameSimulator
                 case InstanceState.FLINCH:
                 case InstanceState.KNOCKBACK:
                 case InstanceState.SLEEP:
-                case InstanceState.AUTO_ADVANCE:
+                case InstanceState.GROUND_CHARGE:
                 case InstanceState.JUMPING:
                 case InstanceState.BULLDOZING:
+                case InstanceState.PROJECTILE:
                 case InstanceState.NONE:
                     instance.Sm.StateParam = 0; // By default these will have state counters of 0 so will just insta skip unless move overrides these
                     instance.Sm.StateCounter = 0;
@@ -466,6 +471,26 @@ namespace GameSimulator
                 default: // Unknown and unhandled states need to be consciously added
                     throw new Exception($"State {instance.Sm.State} not implemented");
             }
+        }
+        /// <summary>
+        /// Makes instance perform a step in a direction
+        /// </summary>
+        /// <param name="instance">Instance to use</param>
+        ///<returns>If it could perform step properly</returns>
+        bool PerformStep(PhysicalInstance instance)
+        {
+            bool result = false;
+            Vector2D newCoord = instance.AssociatedTile.Coord + GetLongDelta(instance.Sm.MovementDirection); // Calculate new tile
+            Tile newTile = GetTileIfValid(newCoord);
+            if (newTile != null && newTile.Occupier == null) // If there's a valid tile we can go to
+            {
+                // Switch tiles
+                instance.AssociatedTile.Occupier = null;
+                newTile.Occupier = instance;
+                instance.AssociatedTile = newTile;
+                result = true; // Step succesful
+            }
+            return result;
         }
         #endregion
     }

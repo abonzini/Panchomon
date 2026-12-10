@@ -34,6 +34,7 @@ namespace Gameplay.GameEngine
         public int NextMovePicker = 0;
         public PokemonSpecies SpeciesOverride = null;
         // Functions
+        public override bool CanSqueezeAround { get => true; set => base.CanSqueezeAround = value; } // Entities can always squeeze around mons (doesn't mean the mons themselves can)
         public override string ToString()
         {
             return $"{AssociatedEntity} ({HpPercent * 100}%)";

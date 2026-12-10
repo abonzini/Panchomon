@@ -24,9 +24,10 @@
         KNOCKBACK, /// Mon is being knocked back, with the timer being the "speed" and an aux var that measures number of steps left
         SLEEP, /// Mon is sleeping, will resume state afterwards although the counter may be reset
         // Special movement states
-        AUTO_ADVANCE, /// Auto advance at a specific speed using its own properties, useful for charging like volt tackles, flame wheels etc
+        GROUND_CHARGE, /// Auto advance at a specific speed using its own properties, useful for charging like volt tackles, flame wheels etc
         JUMPING, /// Mon is jumping with a fixed heading and speed, makes them also ungrounded
         BULLDOZING, /// Mon is moving forward like auto advance but reverts crashing meanings. Goes through physical destructible objects but stops when reaching a non destructible object (or no object)
+        PROJECTILE /// This is only used by inanimate objects like projectiles
     }
     /// <summary>
     /// State machine that describes all an entity needs. All durations are in seconds

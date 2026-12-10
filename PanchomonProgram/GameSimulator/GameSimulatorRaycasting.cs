@@ -122,7 +122,7 @@ namespace GameSimulator
         /// </summary>
         /// <param name="vector">Direction represented by a vector</param>
         /// <returns>Direction</returns>
-        static Direction GetViewDirection(Vector2D vector)
+        static Direction GetFacingDirection(Vector2D vector)
         {
             if (!_viewDirectionLut.TryGetValue(vector, out Direction dir))
             {
