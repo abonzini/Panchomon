@@ -5,6 +5,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
+        const bool _debugPathfinding = true;
         /// <summary>
         /// Returns if a coord is usable by entity doing the targeting
         /// </summary>
@@ -22,11 +23,43 @@ namespace GameSimulator
             }
             return isValidTile;
         }
+        /// <summary>
+        /// Returns whether, even if a tile is occupied,this can still be used for pathplanning (i.e. that it's an actual movable element like a mon or a flying thing) 
+        /// </summary>
+        /// <param name="coord">Which coord</param>
+        /// <returns>Whether can eb planned over</returns>
         bool CanPlanPathOverTile(Vector2D coord)
         {
             Tile tileToCheck = GetTileIfValid(coord); // Get the tile
             // Basically, can path over IF its a pokemon or object with an active situation (i.e. things that can and will move)
             return tileToCheck != null && (tileToCheck.Occupier == null || _ingameMonInstances.Contains(tileToCheck.Occupier) || _otherInstances.Where(o => o.Sm.State != InstanceState.NONE).Contains(tileToCheck.Occupier));
+        }
+        /// <summary>
+        /// Gets adjacent neighbors that can be reached from a source tile. Doesn't check if destination is safe to land, since path planners need to do extra checks
+        /// </summary>
+        /// <param name="source">Tile to start from</param>
+        /// <param name="canSqueezeThrough">If the entity who moves can squeeze through orthogonal tiles in order to reach a diagonal</param>
+        /// <returns>All tiles an agent can potentially walk to from source, but doesn't verify if the tile is actuallyt safe to (i.e. if has occupier)</returns>
+        IEnumerable<Vector2D> GetAdjacentCoords(Vector2D source, bool canSqueezeThrough)
+        {
+            List<Vector2D> verticalOffsets = [(0, 1), (0, -1)];
+            List<Vector2D> horizontaOffsets = [(1, 0), (-1, 0)];
+            List<Vector2D> validDiags = [];
+            foreach (Vector2D vOffset in verticalOffsets) // The sum of all combos
+            {
+                bool vCheck = GetTileIfValid(source + vOffset)?.CanSqueezeAround() ?? false;
+                foreach (Vector2D hOffset in horizontaOffsets)
+                {
+                    // Will ad diag if movement user is limber or if the orthogonal tiles are clear
+                    bool hCheck = GetTileIfValid(source + hOffset)?.CanSqueezeAround() ?? false;
+                    if (canSqueezeThrough || (vCheck && hCheck))
+                    {
+                        validDiags.Add(source + vOffset + hOffset); // Adds the diag
+                    }
+                }
+            }
+            // Add the remaining tiles
+            return [.. verticalOffsets.Select(o => source + o), .. horizontaOffsets.Select(o => source + o), .. validDiags]; // Return the ones that can be reached
         }
         /// <summary>
         /// Gets an enumerable of all valid coords in the field where mons with no targeting can do whatever they want
@@ -283,93 +316,95 @@ namespace GameSimulator
             // Things about the mon attempting to move
             Vector2D startCoord = mon.AssociatedTile.Coord;
             Direction facingDir = mon.Sm.Facing; // Where the mon is facing, prioritize this by a little bit to avoid zigzag stuff
-            double bestStepCost = mon.Sm.StepParam; // Mov speed in tile/s
-            bestStepCost *= GetMonMvtSpeedBoost(2); // This would be the max possible speed this mon could have, thanks to terrain modifiers, normally 2 (swift swim etc), there probably won't be higher terrain-based speed multipliers than this
-            bestStepCost = 1 / bestStepCost; // Finally, cost in seconds per tile
-            RaycastParams moveParams = new RaycastParams()
-            {
-                maxL = 1,
-                LimitedDiagonal = true // Mons can't squeeze through things most cases like in PMD
-            };
+            double tileCost = mon.Sm.StepParam; // Mov speed in tile/s
+            tileCost = 1 / tileCost; // tilecost will be altered if the mon can move faster in some terrains but notyet
             double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / mon.Sm.StateParam : 0; // How much more time this mon has to go to charge their moves
             double remainingTimeOut = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity; // How much time I have before I can't use the move at all
-            if (remainingTimeOut > bestStepCost && remainingMoveChargeTime < bestStepCost) remainingMoveChargeTime = bestStepCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing
-            // A* and actual search and determining winner
-            Dictionary<Vector2D, double> tileStats = [];
-            tileStats[startCoord] = 0;
+            if (remainingTimeOut > tileCost && remainingMoveChargeTime < tileCost) remainingMoveChargeTime = tileCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing to make it competitive w.r.t at least one adj tile
+            // Dijkstra and actual search and determining winner
+            Dictionary<Vector2D, double> tileCosts = [];
+            PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
+            Dictionary<Vector2D, Vector2D> tileBestConnection = [];
+            Dictionary<Vector2D, Vector2D> tileBestNextStep = [];
+            tileCosts[startCoord] = 0;
+            frontier.Enqueue(startCoord, 0);
+            tileBestConnection[startCoord] = startCoord;
+            tileBestNextStep[startCoord] = startCoord;
+            // To determine choice between multiple goals
             TargetingContext bestTargetingContext = new TargetingContext(startCoord, facingDir, null); // If no good options, mon will just stay sill, better than hitting friends
             double bestScore = -double.Epsilon; // A path of 0 is still the best path even if mon won't be able to succeed
             Vector2D bestNextTile = startCoord;
-            foreach (KeyValuePair<TargetingContext, double> goalKvp in tileCandidatesEffect) // Check each candidate
+            // Now begin search for best goal candidate
+            foreach (KeyValuePair<TargetingContext, double> goalKvp in tileCandidatesEffect) // Check each candidate. Frontier is shared between all
             {
                 TargetingContext goal = goalKvp.Key;
                 double effectScore = goalKvp.Value;
                 double goalTotalCost = double.PositiveInfinity; // If unreachable, unfortunately will have inf cost
-                // Do a* stuff
-                PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
-                double heuristic;
-                foreach (Vector2D exploredNode in tileStats.Keys) // Regenerate frontier so the next goals are a bit better
+                // Do Dijkstra stuff
+                while (!tileCosts.ContainsKey(goal.Coord) && frontier.Count > 0) // Continue until goal is found or frontier ran out (strange combo, would ony happen if goal unaccesible)
                 {
-                    heuristic = bestStepCost * (exploredNode - goal.Coord).LinfModule;
-                    frontier.Enqueue(startCoord, heuristic + tileStats[exploredNode]);
-                }
-                Dictionary<Vector2D, Vector2D> pathTrackingHelper = [];
-                pathTrackingHelper.Add(startCoord, startCoord);
-                while (frontier.TryDequeue(out Vector2D nextTile, out _)) // Infinite loop unless the frontier doesn't contain any more candidates?!
-                {
-                    DebugDrawGrid("A*", [.. tileStats.Keys]);
-                    double nextCost = tileStats[nextTile];
-                    if (nextTile == goal.Coord) // If the system arrived to goal, i finished
+                    Vector2D nextTile = frontier.Dequeue();
+                    if (_debugPathfinding) DebugDrawGrid("Explored tiles", [.. tileCosts.Keys]);
+                    double nextCost = tileCosts[nextTile];
+                    foreach (Vector2D adjCoord in GetAdjacentCoords(nextTile, false)) // Get all neighbors. TODO: Add option for some mons to be able to squeeze better
                     {
-                        goalTotalCost = nextCost;
-                        break;
-                    }
-                    double tileCost = mon.Sm.StepParam; // Mov speed in tile/s
-                    // TODO: check speed modifiers for this tile
-                    tileCost = 1 / tileCost;
-
-                    foreach (Direction nextDir in _allDirections) // Check all movements to next tiles
-                    {
-                        foreach (Tile adjTile in RaycastDirection(nextTile, nextDir, moveParams)) // It says foreach but it's actually a l=1 raycast for adjacency
+                        if (tileCosts.ContainsKey(adjCoord)) continue; // Skip tile if already explored as Dijkstra guarantees first instance is min cost
+                        double candidateCost = tileCost; // TODO speed multipliers of "next tile" e.g. swift swim, roads
+                        if (!CoordIsUsable(adjCoord, startCoord))
                         {
-                            double candidateCost = tileCost;
-                            if (!CoordIsUsable(adjTile.Coord, startCoord))
+                            if (CanPlanPathOverTile(adjCoord))
                             {
-                                if (CanPlanPathOverTile(adjTile.Coord))
-                                {
-                                    candidateCost *= PLAN_OVER_INSTANCE_PENALTY; // Basically, try your best to path somewhere else but if not possible can continue here. Penalize time by say 10
-                                }
-                                else // If tile unusable, just move to the next, won't add here
-                                {
-                                    continue;
-                                }
+                                candidateCost *= PLAN_OVER_INSTANCE_PENALTY; // Basically, try your best to path somewhere else but if not possible can continue here. Penalize time by say 10
                             }
-                            if (nextDir != facingDir) // TODO: This depends on nature
+                            else // If tile unusable, just move to the next, won't add here as this can't be reached this way
                             {
-                                candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
-                            }
-                            double newCost = nextCost + candidateCost;
-
-                            if (!tileStats.TryGetValue(adjTile.Coord, out double bestCost) || newCost < bestCost) // Add if tile unexplored yet or this one better
-                            {
-                                pathTrackingHelper[adjTile.Coord] = (nextTile == startCoord) ? adjTile.Coord : pathTrackingHelper[nextTile];
-                                tileStats[adjTile.Coord] = newCost;
-                                heuristic = bestStepCost * (adjTile.Coord - goal.Coord).LinfModule;
-                                frontier.Enqueue(adjTile.Coord, newCost + heuristic);
+                                continue;
                             }
                         }
+                        if (GetFacingDirection(adjCoord - nextTile) != facingDir) // TODO: This depends on nature
+                        {
+                            candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
+                        }
+                        // Ok time to add the new tile into the fray
+                        double newCost = nextCost + candidateCost;
+                        tileCosts[adjCoord] = newCost;
+                        frontier.Enqueue(adjCoord, newCost);
+                        tileBestConnection[adjCoord] = nextTile; // Best way is where i came from
+                        tileBestNextStep[adjCoord] = (nextTile == startCoord) ? adjCoord : tileBestNextStep[nextTile]; // propagate best origin to decide single step
+                    }
+                }
+                if (_debugPathfinding)
+                {
+                    if (tileCosts.ContainsKey(goal.Coord)) // Print path to goal
+                    {
+                        HashSet<Vector2D> bestpathTiles = [];
+                        Vector2D checkedTile = goal.Coord;
+                        do
+                        {
+                            bestpathTiles.Add(checkedTile);
+                            checkedTile = tileBestConnection[checkedTile];
+                        } while (checkedTile != startCoord);
+                        DebugDrawGrid($"Best path to goal {goal.Coord}", bestpathTiles);
+                    }
+                    else // Not found?1 just pritn explored and error message
+                    {
+                        DebugDrawGrid($"Path to goal {goal.Coord} not found!", [.. tileCosts.Keys]);
                     }
                 }
                 // Now the goal with its total time cost is known
+                if (tileCosts.TryGetValue(goal.Coord, out double pathCost))
+                {
+                    goalTotalCost = pathCost;
+                }
                 if (goalTotalCost < remainingMoveChargeTime) goalTotalCost = remainingMoveChargeTime; // This is to deprioritize the shortest path when mon will take a while to charge anyway
                 if (goalTotalCost > remainingTimeOut) goalTotalCost = double.PositiveInfinity; // If move will time out before I can go there, essentially same as nothing possible
                 goalTotalCost = effectScore / goalTotalCost; // Calculate the goal in essentially dps (or actually, effect per second)
                 // TODO: Mult here if target needs to be prioritized (ability, nature, etc)
-                if (goalTotalCost > bestScore)
+                if (goalTotalCost > bestScore) // This will only happen if goal is reachable
                 {
                     bestTargetingContext = goal;
                     bestScore = goalTotalCost;
-                    bestNextTile = pathTrackingHelper.TryGetValue(goal.Coord, out Vector2D bestTile) ? bestTile : startCoord; // Choose the best posible, but if non-possible, try to keep in place ig
+                    bestNextTile = tileBestNextStep[goal.Coord];
                 }
             }
             // Finally, explored all possible goals

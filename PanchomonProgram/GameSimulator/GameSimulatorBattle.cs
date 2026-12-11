@@ -7,6 +7,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
+        const bool _debugBattleState = true;
         List<PokemonInstance> _ingameMonInstances = [];
         List<PhysicalInstance> _otherInstances = [];
         StatusCondition _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
@@ -36,7 +37,7 @@ namespace GameSimulator
             while (!battleFinished)
             {
                 _ellapsedTime += nextTimeDelta; // Update clock
-                DebugDrawGrid($"[{_ellapsedTime}]");
+                if (_debugBattleState) DebugDrawGrid($"[{_ellapsedTime}]");
                 // Update all mons
                 double thisDelta = nextTimeDelta;
                 nextTimeDelta = float.MaxValue;

@@ -6,6 +6,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
+        public bool _debugTerrainGen = false; // Insane naming and accesibility for a var that should be const bool but its the best way to toggle it codewise
         // Structural elements
         const int LAUNCHPAD_DEPTH = 3; // Add 3 extra for launchpad
         const int BOARD_DIM = 15; // Board is 15x15 (plus launchpads)
@@ -173,7 +174,7 @@ namespace GameSimulator
                         _grid[coord.X, coord.Y] = new Tile(coord); // Instance tile
                         ApplyBrushToTile(_parameters.TerrainGenerator.BasicBrush, coord); // Apply the basic brush to this tile with all the things
                     }
-                    DebugDrawGrid($"Generated Partition {side}");
+                    if (_debugTerrainGen) DebugDrawGrid($"Generated Partition {side}");
                 }
             }
             Partition world = new Partition(0, 0, BOARD_DIM + 2 * LAUNCHPAD_DEPTH - 1, BOARD_DIM + 2 * LAUNCHPAD_DEPTH - 1); // Should never be used as this risks getting out of bounds if careless, but it _is_ the parent of everything
@@ -188,7 +189,7 @@ namespace GameSimulator
         void PropagateActions(List<TilePropagatorAction> actions, PartitionSpace currentPartitions, Partition parent)
         {
             if (actions == null) return; // Nothing to do here...
-            DebugDrawGrid($"About to start next level of propagation");
+            if (_debugTerrainGen) DebugDrawGrid($"About to start next level of propagation");
             List<Partition> decoratedRooms = [];
             foreach (TilePropagatorAction action in actions)
             {
@@ -264,7 +265,7 @@ namespace GameSimulator
                             currentPartitions.MergeSpace(newSpace); // Apply the new space to the merge space
                         }
                     }
-                    DebugDrawGrid($"After {nextAction.Action} on partition {target.Id}");
+                    if (_debugTerrainGen) DebugDrawGrid($"After {nextAction.Action} on partition {target.Id}");
                     if (action.ChildTarget == PropagationTarget.ALL_BLANK_ROOMS || action.ChildTarget == PropagationTarget.N_BLANK_ROOM)
                     {
                         decoratedRooms.Add(target);

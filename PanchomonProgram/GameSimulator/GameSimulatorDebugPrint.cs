@@ -4,15 +4,6 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
-        bool _gridDrawdebug = true;
-        /// <summary>
-        /// Sets whether there'll be a grid draw debug or not
-        /// </summary>
-        /// <param name="debug"></param>
-        public void SetGridDrawDebug(bool debug)
-        {
-            _gridDrawdebug = debug;
-        }
         /// <summary>
         /// Gets a font color given a background color
         /// </summary>
@@ -45,37 +36,35 @@ namespace GameSimulator
         /// Draws the game grid as is currently visible, with its elements
         /// </summary>
         /// <param name="description">What to print in the end</param>
+        /// <param name="specialTiles">hashset of tiles that will be colored red to highlight (e.g. debug path planning n stuff)</param>
         void DebugDrawGrid(string description = "", HashSet<Vector2D> specialTiles = null)
         {
-            if (_gridDrawdebug)
+            Console.Clear();
+            int xSize = _grid.GetLength(0);
+            int ySize = _grid.GetLength(1);
+            for (int i = 0; i < xSize; i++)
             {
-                Console.Clear();
-                int xSize = _grid.GetLength(0);
-                int ySize = _grid.GetLength(1);
-                for (int i = 0; i < xSize; i++)
+                for (int j = 0; j < ySize; j++)
                 {
-                    for (int j = 0; j < ySize; j++)
+                    Tile nextTile = _grid[i, j];
+                    if (nextTile != null)
                     {
-                        Tile nextTile = _grid[i, j];
-                        if (nextTile != null)
-                        {
-                            // First, the grid
-                            Console.BackgroundColor = nextTile.Surface.DebugColor;
-                            if (specialTiles != null && specialTiles.Contains(nextTile.Coord)) Console.BackgroundColor = ConsoleColor.Red;
-                            Console.ForegroundColor = GetFontColor(nextTile.Surface.DebugColor);
-                            Console.SetCursorPosition(i, j);
-                            char objectDebug = (nextTile.Occupier != null) ? nextTile.Occupier.DebugChar : ' ';
-                            Console.Write(objectDebug);
-                        }
+                        // First, the grid
+                        Console.BackgroundColor = nextTile.Surface.DebugColor;
+                        if (specialTiles != null && specialTiles.Contains(nextTile.Coord)) Console.BackgroundColor = ConsoleColor.Red;
+                        Console.ForegroundColor = GetFontColor(nextTile.Surface.DebugColor);
+                        Console.SetCursorPosition(i, j);
+                        char objectDebug = (nextTile.Occupier != null) ? nextTile.Occupier.DebugChar : ' ';
+                        Console.Write(objectDebug);
                     }
                 }
-                Console.BackgroundColor = ConsoleColor.Black;
-                Console.ForegroundColor = ConsoleColor.White;
-                Console.SetCursorPosition(0, ySize + 1);
-                if (!string.IsNullOrWhiteSpace(description))
-                {
-                    Console.WriteLine(description);
-                }
+            }
+            Console.BackgroundColor = ConsoleColor.Black;
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.SetCursorPosition(0, ySize + 1);
+            if (!string.IsNullOrWhiteSpace(description))
+            {
+                Console.WriteLine(description);
             }
         }
     }

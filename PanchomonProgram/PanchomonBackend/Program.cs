@@ -167,7 +167,7 @@ namespace PanchomonBackend
                         try
                         {
                             GameSimulator.GameSimulator testSim = new GameSimulator.GameSimulator();
-                            testSim.SetGridDrawDebug(true);
+                            testSim._debugTerrainGen = true; // ugh
                             testSim.AssembleBattlefield(sides, terrainGen, tags, rng);
                         }
                         catch (Exception e)
