@@ -5,7 +5,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
-        const bool _debugPathfinding = true;
+        bool _debugPathfinding = true;
         /// <summary>
         /// Returns if a coord is usable by entity doing the targeting
         /// </summary>
@@ -191,11 +191,14 @@ namespace GameSimulator
                                         // Create delta X and Y relative of how much forward and lateral displacement
                                         Vector2D nextCasterTile = target.AssociatedTile.Coord + (longDelta * forwardOffset) + (latDelta * latOffset);
                                         // Now I know where caster would be standing, so use this as the basis for calculating damage
-                                        Direction casterDirection = GetOppositeDirection(direction);
-                                        double resultingDamage = GetMoveAreaDamage(nextCasterTile, casterDirection);
-                                        if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                        if (CoordIsUsable(nextCasterTile, casterTile)) // Check if caster can actually go here
                                         {
-                                            result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
+                                            Direction casterDirection = GetOppositeDirection(direction);
+                                            double resultingDamage = GetMoveAreaDamage(nextCasterTile, casterDirection);
+                                            if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                            {
+                                                result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
+                                            }
                                         }
                                     }
                                 }

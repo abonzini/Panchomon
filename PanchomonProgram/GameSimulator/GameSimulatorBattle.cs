@@ -7,7 +7,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
-        const bool _debugBattleState = true;
+        bool _debugBattleState = true;
         List<PokemonInstance> _ingameMonInstances = [];
         List<PhysicalInstance> _otherInstances = [];
         StatusCondition _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
@@ -307,7 +307,7 @@ namespace GameSimulator
                         // Time to switch into prep state, with the mon charging a move and all that
                         newState = InstanceState.PREPARATION;
                         PokemonInstance mon = (PokemonInstance)instance;
-                        if (mon.NextMovePicker > mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
+                        if (mon.NextMovePicker >= mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
                         {
                             RefreshMonMoves(mon);
                         }
