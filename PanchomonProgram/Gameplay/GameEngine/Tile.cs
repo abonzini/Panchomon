@@ -40,7 +40,7 @@ namespace Gameplay.GameEngine
         }
         public override string ToString()
         {
-            return $"{Coord} {Surface?.Name}";
+            return $"{Coord} {Surface?.Name}{((Occupier != null) ? $": {Occupier}" : "")}";
         }
     }
 }

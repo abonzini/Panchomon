@@ -46,7 +46,7 @@ namespace GameSimulator
                     nextTimeDelta = Math.Min(nextTimeDelta, UpdateState(nextMon, thisDelta)); // Calculate which delta to do next
                 }
                 // Then update all everything else (projectiles, weather entities, etc)
-                foreach (PhysicalInstance nextInstance in _otherInstances)
+                foreach (PhysicalInstance nextInstance in _otherInstances.Where(i => i.Sm.State != InstanceState.NONE)) // Need to avoid inanimate (i.e. potential) objects
                 {
                     nextTimeDelta = Math.Min(nextTimeDelta, UpdateState(nextInstance, thisDelta));
                 }
@@ -138,10 +138,7 @@ namespace GameSimulator
                 RefreshMonMoves(mon);
                 // Then create a state machine for the mon and add into db
                 _ingameMonInstances.Add(mon);
-                mon.Sm = new InstanceStateMachine
-                {
-                    StepParam = GetMonMvtSpeed(mon)
-                }; // Also create a brand new state machine for it
+                mon.Sm = new InstanceStateMachine();
                 if (mon.StatusConditions.TryGetValue(_sleepStatus, out int sleepDuration))
                 {
                     mon.Sm.State = InstanceState.SLEEP; // In this case mon will begin at sleep and not start phase
@@ -238,6 +235,35 @@ namespace GameSimulator
             return mon.ActiveMoves[mon.ShuffledMoveIndices[mon.NextMovePicker]];
         }
         /// <summary>
+        /// Returns the next update time for the instance, normally given by the state machine
+        /// </summary>
+        /// <returns>The next time delta when the instance does sth</returns>
+        double GetNextUpdateTime(PhysicalInstance instance)
+        {
+            double nextUpdate;
+            if (instance.Sm.State == InstanceState.PREPARATION) // Preparation is the prep of a move, and thus will begin at the move's bars and decrease by the load speed
+            {
+                PokemonInstance mon = (PokemonInstance)instance;
+                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
+                nextUpdate = instance.Sm.StateCounter / GetMonMoveChargeSpeed(mon, speedMuliplier); // Bars left divided bars per sec (will return how many seconds it'll take)
+            }
+            else // Otherwise it's just a timer
+            {
+                nextUpdate = instance.Sm.StateCounter; // Next update for unit
+            }
+            if (instance.Sm.State == InstanceState.PREPARATION || instance.Sm.State == InstanceState.TARGETING) // If this one can also do conscious movement, check when step will happen, compare which one sooner
+            {
+                PokemonInstance mon = (PokemonInstance)instance;
+                double walkUpdate = 1 - instance.Sm.StepPercentage; // How much "steps" i need to do before moving
+                if (walkUpdate < 0) walkUpdate = 0; // Capped to 0 to make the next step happen next one
+                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
+                double speed = GetMonMvtSpeed(mon, speedMuliplier);
+                walkUpdate /= speed; // This becomes the time needed for the next step
+                nextUpdate = Math.Min(nextUpdate, walkUpdate); // The update is whichever's sooner
+            }
+            return nextUpdate;
+        }
+        /// <summary>
         /// Updates the state of a specific mon, including analyzing the state machine thoroughly
         /// </summary>
         /// <param name="instance">Instance to update</param>
@@ -248,11 +274,12 @@ namespace GameSimulator
             // First thing to do is check mobility of mon (see if need to enter new tile)
             if ((instance.Sm.State == InstanceState.TARGETING) || (instance.Sm.State == InstanceState.PREPARATION)) // If instance is allowed to plan its own movement, which for now is these states only
             {
-                instance.Sm.StepPercentage += updateDelta * instance.Sm.StepParam; // Speed times time is the distance it made
+                PokemonInstance mon = (PokemonInstance)instance;
+                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
+                instance.Sm.StepPercentage += updateDelta * GetMonMvtSpeed(mon, speedMuliplier); // Speed times time is the distance it made
                 bool performStep = instance.Sm.StepPercentage >= 1;
                 if (performStep || instance.Sm.State == InstanceState.TARGETING) // meaning the mon needs to do a target
                 {
-                    PokemonInstance mon = (PokemonInstance)instance;
                     Dictionary<TargetingContext, double> potentialTargets = GetMoveTargetingValues(mon, FetchMonCurrentMove(mon)); // This will find where mon can go/be to hit its move
                     TargetingContext chosenTarget = PlanMoveOptimiseEffect(mon, potentialTargets); // This one returns the best possible target
                     mon.Sm.Target = chosenTarget; // TODO smarter decisions ig
@@ -277,7 +304,7 @@ namespace GameSimulator
                 forceUpdate = StartState(instance);
             }
             // Should be good? Return the needed update time for this sm
-            return forceUpdate ? 0 : instance.Sm.GetNextUpdateTime();
+            return forceUpdate ? 0 : GetNextUpdateTime(instance);
         }
         /// <summary>
         /// Clears the interrupt state to NONE (avoid bugs?)
@@ -324,10 +351,14 @@ namespace GameSimulator
                     }
                     break;
                 case InstanceState.PREPARATION:
-                    instance.Sm.StateCounter -= updateDelta * instance.Sm.StateParam; // Just load the move bar
-                    if (instance.Sm.StateCounter <= 0) // Once the mon charges all bars, the mon switches automatically to targeting mode
                     {
-                        newState = InstanceState.TARGETING;
+                        PokemonInstance mon = (PokemonInstance)instance;
+                        double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
+                        instance.Sm.StateCounter -= updateDelta * GetMonMoveChargeSpeed(mon, speedMuliplier); // Just load the move bar
+                        if (instance.Sm.StateCounter <= 0) // Once the mon charges all bars, the mon switches automatically to targeting mode
+                        {
+                            newState = InstanceState.TARGETING;
+                        }
                     }
                     break;
                 case InstanceState.TARGETING:
@@ -383,7 +414,7 @@ namespace GameSimulator
                     {
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         bool step = PerformStep(instance);
-                        instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
+                        instance.Sm.StateCounter = KNOCKBACK_SPEED; // Prepare for next one
                         if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Restoration like when flinching
@@ -423,7 +454,7 @@ namespace GameSimulator
                     {
                         GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         bool step = PerformStep(instance);
-                        instance.Sm.StateCounter = instance.Sm.StepParam; // Prepare for next one
+                        instance.Sm.StateCounter = KNOCKBACK_SPEED; // TODO: NOT REALLY, EACH PROJ OR MOVEMENT THING NEEDS TO ASK FOR THE RIGHT VALUE, SOME FAST SOME SLOW
                         if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingMvt) || remainingMvt == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Notify end of state, otherwise this is an infinite loop
@@ -450,11 +481,9 @@ namespace GameSimulator
             switch (instance.Sm.State)
             {
                 case InstanceState.START_PHASE:
-                    instance.Sm.StateParam = 0;
                     instance.Sm.StateCounter = 0;
                     break;
                 case InstanceState.END_PHASE:
-                    instance.Sm.StateParam = 0;
                     instance.Sm.StateCounter = 0;
                     break;
                 case InstanceState.PREPARATION:
@@ -462,7 +491,6 @@ namespace GameSimulator
                     instance.Sm.StepPercentage = 0;
                     PokemonInstance mon = (PokemonInstance)instance;
                     mon.Sm.StateCounter = FetchMonCurrentMove(mon).Bars;
-                    mon.Sm.StateParam = GetMonMoveChargeSpeed(mon);
                     break;
                 case InstanceState.TARGETING:
                     forceRefresh = true;
@@ -480,7 +508,6 @@ namespace GameSimulator
                 case InstanceState.BULLDOZING:
                 case InstanceState.PROJECTILE:
                 case InstanceState.NONE:
-                    instance.Sm.StateParam = 0; // By default these will have state counters of 0 so will just insta skip unless move overrides these
                     instance.Sm.StateCounter = 0;
                     break;
                 default: // Unknown and unhandled states need to be consciously added

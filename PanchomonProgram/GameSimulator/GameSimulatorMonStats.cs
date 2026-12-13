@@ -23,7 +23,7 @@ namespace GameSimulator
         double GetMonStat(PokemonInstance mon, MonStat which)
         {
             int idx = GetStatIndex(which);
-            PokemonSpecies speciesToCheck = mon.SpeciesOverride ?? mon.AssociatedEntity.Species; // Get the override unless the mon is just normal base
+            PokemonSpecies speciesToCheck = mon.GetRealSpecies();
             double baseStat = speciesToCheck.Stats[idx];
             double statMult = mon.StatMult[idx];
             // Todo other potential mults here due to status etc
@@ -46,35 +46,36 @@ namespace GameSimulator
         /// <returns>Weight in kg</returns>
         double GetMonWeight(PokemonInstance mon)
         {
-            PokemonSpecies speciesToCheck = mon.SpeciesOverride ?? mon.AssociatedEntity.Species; // Get the override unless the mon is just normal base
-            return speciesToCheck.Weight;
+            return mon.GetRealSpecies().Weight;
         }
         /// <summary>
         /// Gets the mon mvt speed in tile/s
         /// </summary>
         /// <param name="mon">Which mon</param>
+        /// <param name="speedMultipliers">Speed multipliers applied to this mon (default 1)</param>
         /// <returns>Mvt Speed</returns>
-        double GetMonMvtSpeed(PokemonInstance mon)
+        double GetMonMvtSpeed(PokemonInstance mon, double speedMultipliers = 1)
         {
-            return Math.Sqrt(GetMonStat(mon, MonStat.SPEED) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
+            return Math.Sqrt(speedMultipliers * GetMonStat(mon, MonStat.SPEED) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
         }
         /// <summary>
-        /// If a mon's speed gets a boost, their movement speed will improve but not linearly, will depend on formula. This returns how much mvt speed improves when speed is multiplied
+        /// Since Mvt speed is not proportional to speed, need to obtain the multiplier that makes the speed boost resonable w.r.t mvt speed
         /// </summary>
-        /// <param name="boost">Additional boost to speed stat</param>
-        /// <returns>How much better the mvt speed would be</returns>
-        double GetMonMvtSpeedBoost(double boost)
+        /// <param name="baseSpeedMultiplier">Base speed multiplier applied</param>
+        /// <returns>The value of how much mvt speed will need to be affected by</returns>
+        double GetMvtSpeedMultiplier(double baseSpeedMultiplier)
         {
-            return Math.Sqrt(boost);
+            return Math.Sqrt(baseSpeedMultiplier); // For now just a sqrt lol
         }
         /// <summary>
         /// Returns the move charging speed in bars/s
         /// </summary>
         /// <param name="mon">Which mon</param>
+        /// <param name="speedMultipliers">Speed multipliers applied to this mon (default 1)</param>
         /// <returns>Charge speed</returns>
-        double GetMonMoveChargeSpeed(PokemonInstance mon)
+        double GetMonMoveChargeSpeed(PokemonInstance mon, double speedMultipliers = 1)
         {
-            return (GetMonStat(mon, MonStat.SPEED) / MOVE_CHARGE_CONSTANT) + MIN_MOVE_CHARGE_SPEED;
+            return (speedMultipliers * GetMonStat(mon, MonStat.SPEED) / MOVE_CHARGE_CONSTANT) + MIN_MOVE_CHARGE_SPEED;
         }
     }
 }

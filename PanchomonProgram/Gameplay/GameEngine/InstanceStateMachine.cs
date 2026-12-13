@@ -72,41 +72,15 @@
         // State machine
         public Direction Facing = Direction.NONE; // Where is the entity facing (if any)
         public InstanceState State = InstanceState.START_PHASE;
-        public double StateParam = 0; // Some states keep this as the start value (time) others have a set time value so they just use this as a param
         public double StateCounter = 0;
         public Direction InterruptedFacing = Direction.NONE;
         public InstanceState InterruptedState = InstanceState.NONE; // For states that are interrupted like flinch, etc
         public double InterruptedStateCounter = 0;
         // Location, targeting and movement related
         public Direction MovementDirection = Direction.NONE; // Where is the entity moving towards
-        public double StepParam = 0; // In steps per second
         public double StepPercentage = 0; // When reaches 1, a step is performed
         public TargetingContext Target; // Keeps track of what mon is targeting, normally would be dynamic but some natures and abilities are fixated
         // Others
         public Dictionary<SmVariable, int> AuxVariables = []; // Keeps a list of variables that may become useful for special effects and the sort, used by moves and stuff
-        /// <summary>
-        /// Gets the next update time of an instance, given by its state machine
-        /// </summary>
-        /// <returns>Time needed to call this SM in time</returns>
-        public double GetNextUpdateTime()
-        {
-            double nextUpdate;
-            if (State == InstanceState.PREPARATION) // Preparation is the prep of a move, and thus will begin at the move's bars and decrease by the load speed
-            {
-                nextUpdate = StateCounter / StateParam; // Bars left divided bars per sec (will return how many seconds it'll take)
-            }
-            else // Otherwise it's just a timer
-            {
-                nextUpdate = StateCounter; // Next update for unit
-            }
-            if (State == InstanceState.PREPARATION || State == InstanceState.TARGETING) // If this one can also do conscious movement, check when step will happen, compare which one sooner
-            {
-                double walkUpdate = 1 - StepPercentage; // How much "steps" i need to do before moving
-                if (walkUpdate < 0) walkUpdate = 0; // Capped to 0 to make the next step happen next one
-                walkUpdate /= StepParam; // This becomes the time needed for the next step
-                nextUpdate = Math.Min(nextUpdate, walkUpdate); // The update is whichever's sooner
-            }
-            return nextUpdate;
-        }
     }
 }

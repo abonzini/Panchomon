@@ -35,6 +35,23 @@ namespace Gameplay.GameEngine
         public PokemonSpecies SpeciesOverride = null;
         // Functions
         public override bool CanSqueezeAround { get => true; set => base.CanSqueezeAround = value; } // Entities can always squeeze around mons (doesn't mean the mons themselves can)
+        /// <summary>
+        /// Gets the real species of this mon, for graphical and stats reasons
+        /// </summary>
+        /// <returns>The species to actually use when referencing this mon</returns>
+        public PokemonSpecies GetRealSpecies()
+        {
+            return SpeciesOverride ?? AssociatedEntity.Species; // Get the override unless the mon is just normal base
+        }
+        /// <summary>
+        /// Returns if this mon is grounded
+        /// </summary>
+        /// <returns>Whether it's grounded</returns>
+        public bool IsGrounded()
+        {
+            PokemonSpecies species = GetRealSpecies();
+            return !species.Types.Contains(PokemonType.FLYING); // For now, only way to be grounded is if flying-type
+        }
         public override string ToString()
         {
             return $"{AssociatedEntity} ({HpPercent * 100}%)";
