@@ -589,7 +589,7 @@ namespace GameSimulator
                             _ => throw new Exception("Invalid straight direction")
                         };
                         // Some extra stuff to make sure we don't do degenerate tunnelling
-                        Vector2D latDelta = GetLatDelta(connectionDirection);
+                        Vector2D latDelta = Vector2D.GetLatDelta(connectionDirection);
                         // Check all tiles until I find at least 1 that touches, get the distance
                         for (int x = minX; x <= maxX; x++)
                         {
@@ -640,7 +640,7 @@ namespace GameSimulator
                                             }
                                         }
                                         knownPartitionStarts.Add(pathToCheck); // In any case we know where this leads now so we don't need to check this path again
-                                        knownPartitionStarts.Add((tileOwnerPart, coord, GetOppositeDirection(connectionDirection))); // We also know that this path on the way back will end the same way so one less thing to check
+                                        knownPartitionStarts.Add((tileOwnerPart, coord, Vector2D.GetOppositeDirection(connectionDirection))); // We also know that this path on the way back will end the same way so one less thing to check
                                         break; // Done, next path
                                     }
                                 }
@@ -691,7 +691,7 @@ namespace GameSimulator
                     for (int i = 0; !connectionMade && i < possibleStarts.Count; i++) // Keep going until run out of possible connections or satisfied quota
                     {
                         Vector2D nextPossibleStart = possibleStarts[i];
-                        Vector2D latDelta = GetLatDelta(potentialConnection.Item4); // Will check tunnels as I draw them because new tunnels may disallow some paths
+                        Vector2D latDelta = Vector2D.GetLatDelta(potentialConnection.Item4); // Will check tunnels as I draw them because new tunnels may disallow some paths
                         List<Vector2D> tunnelingCoords = []; // These are the tiles we need to apply brush to
                         foreach (Tile nextTile in RaycastDirection(nextPossibleStart, potentialConnection.Item4)) // Start the raycast
                         {

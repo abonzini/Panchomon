@@ -7,7 +7,6 @@ namespace Gameplay.GameEngine
     /// </summary>
     public class Surface : GameplayElement
     {
-        public int Elevation = 0; // Elevation of this tile in pixels (to add some fluidity to the pixel art)
         public bool HindersMovement = false; // Defines whether this surface impedes or is harmful to _some_ mons, in order to be treated as a wall
         public ConsoleColor DebugColor = ConsoleColor.White;
         // Hooks
@@ -54,7 +53,6 @@ namespace Gameplay.GameEngine
                 Name = "Water",
                 _description = "Standard water tile.",
                 HindersMovement = true,
-                Elevation = -5,
                 DebugColor = ConsoleColor.Cyan,
                 _speedMultHook = delegate (Surface item, PokemonInstance mon) // Water tiles reduce speed by 50% if grounded mon standing on it
                 {
@@ -79,7 +77,6 @@ namespace Gameplay.GameEngine
                 Name = "Conductive Grid",
                 _description = "Grid-like cables on the floor.",
                 HindersMovement = false,
-                Elevation = 3,
                 DebugColor = ConsoleColor.DarkGray
             };
             yield return new Surface()

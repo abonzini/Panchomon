@@ -68,11 +68,13 @@ namespace GameSimulator
                         {
                             _activeTrainers.Remove(nextMon.AssociatedTrainer); // Remove this trainer from the set, they lost because bossmon lost
                         }
+                        nextMon.AssociatedTile.Occupier = null; // Remove physically from battlefield
+                        nextMon.AssociatedTile = null;
                         _ingameMonInstances.RemoveAt(i); // Remove this mon from queue
                         i--;
                     }
                 }
-                if (monAmountReduced) battleFinished |= RefreshAllTrainers(); // If battle ongoing, then do a check for all trainers to make sure all have the correct amount, and check if any team has lost
+                if (monAmountReduced) battleFinished = !RefreshAllTrainers(); // If battle ongoing, then do a check for all trainers to make sure all have the correct amount, and check if battle can continue
             }
             return _activeTrainers.Select(t => t.Team).Distinct().FirstOrDefault(); // Return the first (maybe unique) side still remaining
         }
@@ -183,7 +185,7 @@ namespace GameSimulator
             else if (side == Side.LEFT || side == Side.RIGHT)
             {
                 int x = (teamsLaunchpad.EndX + teamsLaunchpad.BegX) / 2; // Get the x point (fixed)
-                for (int y = teamsLaunchpad.EndY; y >= teamsLaunchpad.BegY; y--) // Iterate but on the reverse (makes sense visually!)
+                for (int y = teamsLaunchpad.BegX; y <= teamsLaunchpad.EndY; y++)
                 {
                     launchpadValidCoords.Add((x, y));
                 }
@@ -293,10 +295,13 @@ namespace GameSimulator
                     {
                         mon.Sm.MovementDirection = mon.Sm.Facing = chosenTarget.Dir;
                     }
-                    instance.Sm.StepPercentage -= 1; // Use the step action. If state machine is working well, should do one step at a time and shouldn't backlog multiple steps
-                    if (performStep && (mon.AssociatedTile.Coord != chosenTarget.Coord)) // If needs to step, and not yet in place, move
+                    if (performStep) // If needs to step
                     {
-                        PerformStep(mon);
+                        instance.Sm.StepPercentage -= 1; // Use the step action. Even if no step is needed, will just burn the reaction time and wait for next one
+                        if (mon.AssociatedTile.Coord != chosenTarget.Coord) // If actually need to move, also do the step itself...
+                        {
+                            PerformStep(mon);
+                        }
                     }
                 }
             }
@@ -385,13 +390,16 @@ namespace GameSimulator
                     }
                     break;
                 case InstanceState.USING_MOVE:
-                    // TODO: actually use the move, the game state machine takes charge here and notifies
-                    // For now it's clearly a dumb thing that doesn't even perform the move (next thing to do) nor does move flowchart
-                    Console.WriteLine($"Using {FetchMonCurrentMove((PokemonInstance)instance)}"); // The most horrid TODO ever
-                    instance.Sm.StateCounter -= updateDelta;
-                    if (instance.Sm.StateCounter <= 0) // Move to end phase, nothing to do here
                     {
-                        newState = InstanceState.MOVE_FINISHED;
+                        PokemonInstance mon = (PokemonInstance)instance;
+                        Move move = FetchMonCurrentMove((PokemonInstance)instance);
+                        move.Cast(this, mon); // Finally, it is time to use the move and see what the effects are
+                        // Continue with the SM which should automatically go to the next stage which may imply waiting or something
+                        instance.Sm.StateCounter -= updateDelta;
+                        if (instance.Sm.StateCounter <= 0) // TODO: Implement moves SM as moves get more comples
+                        {
+                            newState = InstanceState.MOVE_FINISHED;
+                        }
                     }
                     break;
                 case InstanceState.MOVE_FINISHED:
@@ -525,7 +533,7 @@ namespace GameSimulator
         bool PerformStep(PhysicalInstance instance)
         {
             bool result = false;
-            Vector2D newCoord = instance.AssociatedTile.Coord + GetLongDelta(instance.Sm.MovementDirection); // Calculate new tile
+            Vector2D newCoord = instance.AssociatedTile.Coord + Vector2D.GetLongDelta(instance.Sm.MovementDirection); // Calculate new tile
             Tile newTile = GetTileIfValid(newCoord);
             if (newTile != null && (newTile.Occupier == null || !newTile.Occupier.IsSolid)) // If there's a valid tile we can go to
             {

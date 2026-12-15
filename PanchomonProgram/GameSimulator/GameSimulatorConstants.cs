@@ -9,5 +9,6 @@
         const double KNOCKBACK_BONUS_DAMAGE_ESTIMATION = 0.1; // Just for estimations, how much a target is scored by hitting w knockbacks
         const double PLAN_OVER_INSTANCE_PENALTY = 100; // Extra A* cost if planning over a thing that can move around
         const double KNOCKBACK_SPEED = 4; // 4 tile/s knockback, requires a lot of balancing
+        const double MOVE_IMMUNITY_DAMAGE_TAKEN = 0.1;
     }
 }

@@ -288,13 +288,10 @@ namespace PanchomonBackend
                 if (split.Length == 1 || !int.TryParse(split[1], out int count)) count = 1;
                 return (split[0].Trim(), count);
             }
-            Console.WriteLine("What's the first prize here?");
             (string, int) firstPrize = GetSplitStrCount(FirstPrizeStr);
             string winner = "";
-            Console.WriteLine("What's the second prize here?");
             (string, int) secondPrize = GetSplitStrCount(SecondPrizeStr);
             string runner = "";
-            Console.WriteLine("What's the consolation prize here?");
             (string, int) consolationPrize = GetSplitStrCount(ConsolationPrizeStr);
             // Need to update the items and sheets for participants
             // First, salary
@@ -324,7 +321,11 @@ namespace PanchomonBackend
                 }
                 // Ok apply everything item wise
                 GameplayElementsContainer.ConsumeTrainersItems(participant, GameplayElementsContainer.DEFAULT_BATTLE_NMONS); // Consume all items for all mons first (may free some space in the bag after all)
-                bool prizeSuccesful = GameplayElementsContainer.GlobalData.GivePrizeToTrainer(prize.Item1, participant, prize.Item2);
+                bool prizeSuccesful = true;
+                if (prize.Item1 != "")
+                {
+                    prizeSuccesful = GameplayElementsContainer.GlobalData.GivePrizeToTrainer(prize.Item1, participant, prize.Item2);
+                }
                 GameplayElementsContainer.GlobalData.GivePrizeToTrainer($"1 IMP", participant, GameplayElementsContainer.TRAINER_SALARY);
                 GameplayElementsContainer.ConsumeTrainersJewelry(participant); // Needs to be done after due to amulet coin
                 string warningString = GameplayElementsContainer.GetTrainerInventoryWarning(participant);

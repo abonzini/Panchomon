@@ -5,7 +5,7 @@ namespace GameSimulator
 {
     public partial class GameSimulator
     {
-        bool _debugPathfinding = true;
+        bool _debugPathfinding = false;
         /// <summary>
         /// Returns if a coord is usable by entity doing the targeting
         /// </summary>
@@ -130,8 +130,8 @@ namespace GameSimulator
                         Vector2D nextAffectedDirection = move.TargetingMode.TilesAffected[i];
                         (int forwardOffset, int latOffset) = (nextAffectedDirection.X, nextAffectedDirection.Y);
                         // Create delta X and Y relative to reference tile
-                        Vector2D longDelta = GetLongDelta(dir);
-                        Vector2D latDelta = GetLatDelta(dir);
+                        Vector2D longDelta = Vector2D.GetLongDelta(dir);
+                        Vector2D latDelta = Vector2D.GetLatDelta(dir);
                         Vector2D nextAffectedTile = tile + (longDelta * forwardOffset) + (latDelta * latOffset);
                         // Check who or what is here
                         Tile nextTile = GetTileIfValid(nextAffectedTile);
@@ -142,7 +142,7 @@ namespace GameSimulator
                             if (kb != Direction.NONE)
                             {
                                 // Move also contains knockback, so estimate this
-                                Direction kbDir = RotateClockwise(dir, GetRotationSteps(dir, kb)); // This is the KB dir where the entity will be launched, assume infinite dist
+                                Direction kbDir = Vector2D.RotateClockwise(dir, Vector2D.GetRotationSteps(dir, kb)); // This is the KB dir where the entity will be launched, assume infinite dist
                                 RaycastParams raycastParams = new RaycastParams()
                                 {
                                     LimitedDiagonal = movableObjects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
@@ -175,8 +175,8 @@ namespace GameSimulator
                                 {
                                     // This ignores range, caster origin is absolute always and tiles are always fixed to them
                                     // This will be resolved by doing this from target's POV, rotating it, and then each result, have the tile used as the direction where caster is standing
-                                    Vector2D longDelta = GetLongDelta(direction);
-                                    Vector2D latDelta = GetLatDelta(direction);
+                                    Vector2D longDelta = Vector2D.GetLongDelta(direction);
+                                    Vector2D latDelta = Vector2D.GetLatDelta(direction);
                                     foreach (Vector2D nextAffectedDirection in move.TargetingMode.TilesAffected)
                                     {
                                         (int forwardOffset, int latOffset) = (nextAffectedDirection.X, nextAffectedDirection.Y);
@@ -185,7 +185,7 @@ namespace GameSimulator
                                         // Now I know where caster would be standing, so use this as the basis for calculating damage
                                         if (CoordIsUsable(nextCasterTile, casterTile)) // Check if caster can actually go here
                                         {
-                                            Direction casterDirection = GetOppositeDirection(direction);
+                                            Direction casterDirection = Vector2D.GetOppositeDirection(direction);
                                             double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
@@ -211,7 +211,7 @@ namespace GameSimulator
                                             if (CoordIsUsable(nextStandingTile, casterTile) && (nextStandingTile - casterTile).LinfModule >= move.TargetingMode.MinRange) // If tile is valid and respects min distance, we move on
                                             {
                                                 Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
-                                                Direction arrowDirection = GetFacingDirection(arrow);
+                                                Direction arrowDirection = Vector2D.GetFacingDirection(arrow);
                                                 // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
                                                 double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, arrowDirection);
                                                 if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
@@ -236,7 +236,7 @@ namespace GameSimulator
                                         if (CoordIsUsable(tileCoord, casterTile)) // If coord valid move on
                                         {
                                             // Move CAN be casted here and will hit opp with such direction
-                                            Direction targetingDir = GetOppositeDirection(direction);
+                                            Direction targetingDir = Vector2D.GetOppositeDirection(direction);
                                             double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
@@ -271,7 +271,7 @@ namespace GameSimulator
                                             Vector2D casterCoord = (standingX, standingY);
                                             if (CoordIsUsable(casterCoord, casterTile)) // If caster is allowed to stand in this tile?
                                             {
-                                                Direction dir = GetFacingDirection(target.AssociatedTile.Coord - casterCoord); // This is where caster will be facing
+                                                Direction dir = Vector2D.GetFacingDirection(target.AssociatedTile.Coord - casterCoord); // This is where caster will be facing
                                                 foreach (Tile tile in RaycastLine(casterCoord, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
                                                 {
                                                     if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
@@ -356,7 +356,7 @@ namespace GameSimulator
                                 continue;
                             }
                         }
-                        if (GetFacingDirection(adjCoord - nextTile) != facingDir) // TODO: This depends on nature
+                        if (Vector2D.GetFacingDirection(adjCoord - nextTile) != facingDir) // TODO: This depends on nature
                         {
                             candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
                         }
@@ -406,7 +406,7 @@ namespace GameSimulator
                 }
             }
             // Finally, explored all possible goals
-            Direction directionToFace = (bestNextTile == startCoord) ? bestTargetingContext.Dir : GetFacingDirection(bestNextTile - startCoord); // If mon already in best location, copy the location of target, otherwise face for movement
+            Direction directionToFace = (bestNextTile == startCoord) ? bestTargetingContext.Dir : Vector2D.GetFacingDirection(bestNextTile - startCoord); // If mon already in best location, copy the location of target, otherwise face for movement
             if (directionToFace == Direction.NONE) directionToFace = facingDir; // Make the mon face somewhere damn it
             return new TargetingContext(bestNextTile, directionToFace, bestTargetingContext.Target); // Return both the best next step for a mon, as well as the target we're aiming for and the dir to lock in to, bestStartingTile will tell us where we need to be
         }
