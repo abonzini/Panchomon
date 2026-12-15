@@ -61,15 +61,6 @@ namespace GameSimulator
             // Add the remaining tiles
             return [.. verticalOffsets.Select(o => source + o), .. horizontaOffsets.Select(o => source + o), .. validDiags]; // Return the ones that can be reached
         }
-        /// <summary>
-        /// Gets an enumerable of all valid coords in the field where mons with no targeting can do whatever they want
-        /// </summary>
-        /// <param name="validTile">Coord of tile where caster is standing, since this style is also usable even if technically occupied</param>
-        /// <returns></returns>
-        IEnumerable<Vector2D> GetAllUsableCoordsInField(Vector2D validTile)
-        {
-            return _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()).Where(c => CoordIsUsable(c, validTile));
-        }
         readonly List<Direction> _allDirections = [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW];
         /// <summary>
         /// Gets a dictionary of tile+orientations with the "score" for a move
@@ -97,9 +88,9 @@ namespace GameSimulator
                     TargetingLocation.ARC or TargetingLocation.RANGED_LINE => [Direction.NONE], // These ones have smart targeting and are symmetrical in area
                     _ => _allDirections, // These ones are coded only for foward and then the target is "rotated" to check
                 };
-                double GetMoveAreaDamage(Vector2D tile, Direction dir) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
+                double GetMoveAreaEffectEstimation(Vector2D tile, Direction dir) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
                 {
-                    double CalculateInstanceDamage(PhysicalInstance instance, double bpApplied)
+                    double CalculateEffectOnInstance(PhysicalInstance instance, double bpApplied)
                     {
                         double dmg = 0;
                         if (enemies.Contains(instance))
@@ -108,10 +99,11 @@ namespace GameSimulator
                         }
                         else if (allies.Contains(instance))
                         {
-                            if (bpApplied < 0) // meaning it's healing?! Heal my mon friend
+                            if (bpApplied < 0) // meaning it's healing?! Heal my mon friend, but calculate effectiveness as the % of BP added (e.g. to make pollen puff competitive)
                             {
                                 PokemonInstance mon = (PokemonInstance)instance;
-                                bpApplied = Math.Clamp(bpApplied, -mon.HpPercent, 0); // Since healing is good, want to maximize actual healing to allies
+                                bpApplied = (1 - mon.HpPercent) / bpApplied; // E.g. a mon at 25% HP will receive a good amount of healing from this
+                                bpApplied = Math.Clamp(bpApplied, -1, 0); // Can't overheal or heal full life unfort
                             }
                             dmg -= bpApplied;
                         }
@@ -146,7 +138,7 @@ namespace GameSimulator
                         if (nextTile != null && nextTile.Occupier != null)
                         {
                             PhysicalInstance hitInstance = nextTile.Occupier; // Check who just was hit here, add the corresponding Bp to it, negative if it harms allies
-                            cummulativeBp += CalculateInstanceDamage(hitInstance, bp);
+                            cummulativeBp += CalculateEffectOnInstance(hitInstance, bp);
                             if (kb != Direction.NONE)
                             {
                                 // Move also contains knockback, so estimate this
@@ -162,8 +154,8 @@ namespace GameSimulator
                                     if (colliderInstance != null)
                                     {
                                         // Meaning that the entities hit will receive damage
-                                        cummulativeBp += CalculateInstanceDamage(hitInstance, KNOCKBACK_BONUS_DAMAGE_ESTIMATION);
-                                        cummulativeBp += CalculateInstanceDamage(colliderInstance, KNOCKBACK_BONUS_DAMAGE_ESTIMATION);
+                                        cummulativeBp += CalculateEffectOnInstance(hitInstance, KNOCKBACK_BONUS_DAMAGE_ESTIMATION);
+                                        cummulativeBp += CalculateEffectOnInstance(colliderInstance, KNOCKBACK_BONUS_DAMAGE_ESTIMATION);
                                         break; // End of this
                                     }
                                 }
@@ -194,7 +186,7 @@ namespace GameSimulator
                                         if (CoordIsUsable(nextCasterTile, casterTile)) // Check if caster can actually go here
                                         {
                                             Direction casterDirection = GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaDamage(nextCasterTile, casterDirection);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
                                                 result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
@@ -221,7 +213,7 @@ namespace GameSimulator
                                                 Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
                                                 Direction arrowDirection = GetFacingDirection(arrow);
                                                 // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
-                                                double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, arrowDirection);
+                                                double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, arrowDirection);
                                                 if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                                 {
                                                     result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
@@ -245,7 +237,7 @@ namespace GameSimulator
                                         {
                                             // Move CAN be casted here and will hit opp with such direction
                                             Direction targetingDir = GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, targetingDir);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
                                                 result.Add(new TargetingContext(tileCoord, targetingDir, target), resultingDamage);
@@ -284,7 +276,7 @@ namespace GameSimulator
                                                 {
                                                     if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
                                                     {
-                                                        double resultingDamage = GetMoveAreaDamage(target.AssociatedTile.Coord, dir);
+                                                        double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, dir);
                                                         if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                                         {
                                                             result.Add(new TargetingContext(casterCoord, dir, target), resultingDamage);
