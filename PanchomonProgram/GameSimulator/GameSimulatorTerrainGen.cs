@@ -1082,8 +1082,6 @@ namespace GameSimulator
                         {
                             Tile overrideTile = GeneralUtilities.GetRandomPick(overrideCandidates, _rng); // Choose which tile will be used to override
                             Tile tileToOverride = GetTileIfValid(coord);
-                            tileToOverride.Occupier = null;
-                            tileToOverride.Effect = null;
                             tileToOverride.Surface = overrideTile.Surface;
                             tileToOverride.CliffFace = overrideTile.CliffFace;
                             coordsToDry.Remove(coord); // This tile is now dry and is now removed

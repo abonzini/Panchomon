@@ -86,30 +86,27 @@ namespace Gameplay.GameEngine
                     ActiveMoves.Add(AssociatedEntity.Moves[i]);
                 }
             }
-            // Finally roll the move disks
-            for (int i = 0; i < AssociatedEntity.MoveDisks.Length; i++)
+            // Finally roll the move disk
+            MoveDisk disk = AssociatedEntity.MoveDisk;
+            if (disk != null) // Found disk, get moves
             {
-                MoveDisk disk = AssociatedEntity.MoveDisks[i];
-                if (disk != null) // Found disk, get moves
+                Move theMove;
+                if (disk.IsRandomMove)
                 {
-                    Move theMove;
-                    if (disk.IsRandomMove)
+                    List<Move> diskMovePool = disk.Type switch
                     {
-                        List<Move> diskMovePool = disk.Type switch
-                        {
-                            PokemonType.NONE => [.. pokemonEntity.Species.Moveset.Except(ActiveMoves)], // Blank disk! Then just get a moveset one
-                            _ => [.. pokemonEntity.Species.Moveset.Except(ActiveMoves).Where(m => m.Type == disk.Type)] // Type disk, get move of such type
-                        };
-                        theMove = GeneralUtilities.GetRandomPick(diskMovePool, rng); // Finally, choose a random one
-                    }
-                    else
-                    {
-                        theMove = disk.AddedMove;
-                    }
-                    if (theMove != null)
-                    {
-                        ActiveMoves.Add(theMove);
-                    }
+                        PokemonType.NONE => [.. pokemonEntity.Species.Moveset.Except(ActiveMoves)], // Blank disk! Then just get a moveset one
+                        _ => [.. pokemonEntity.Species.Moveset.Except(ActiveMoves).Where(m => m.Type == disk.Type)] // Type disk, get move of such type
+                    };
+                    theMove = GeneralUtilities.GetRandomPick(diskMovePool, rng); // Finally, choose a random one
+                }
+                else
+                {
+                    theMove = disk.AddedMove;
+                }
+                if (theMove != null)
+                {
+                    ActiveMoves.Add(theMove);
                 }
             }
             // And finally finally, fill with idling

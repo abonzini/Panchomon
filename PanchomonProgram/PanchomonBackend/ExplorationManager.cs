@@ -676,28 +676,6 @@ namespace PanchomonBackend
             }
         }
         /// <summary>
-        /// Function that digs until the end to find every single relative of the desired Pokemon Species (i.e. it finds all alternates and prevos)
-        /// </summary>
-        /// <param name="speciesCollection">The species to look for family</param>
-        /// <returns>The complete family tree but no evos!</returns>
-        static HashSet<PokemonSpecies> GetFamilyHash(IEnumerable<PokemonSpecies> speciesCollection)
-        {
-            HashSet<PokemonSpecies> resultingSpecies = [];
-            foreach (PokemonSpecies species in speciesCollection)
-            {
-                resultingSpecies.Add(species);
-                foreach (PokemonSpecies alt in species.WildAlternatives)
-                {
-                    resultingSpecies.UnionWith(GetFamilyHash([alt]));
-                }
-                if (species.Prevo != null)
-                {
-                    resultingSpecies.UnionWith(GetFamilyHash([species.Prevo]));
-                }
-            }
-            return resultingSpecies;
-        }
-        /// <summary>
         /// Resolves an encounter scripted battle. Similar to the wild battle one but this is way more custom. Doesn't use enemy quant sandwiches tho
         /// </summary>
         /// <param name="encounter"></param>
@@ -732,7 +710,7 @@ namespace PanchomonBackend
                     EncounterEnemyType.CURRENT_FLOOR => [.. _context.EncounterTable.Where(m => m.Rank == Math.Clamp(_context.CurrentFloor + 1, 1, 3))], // Make sure floor not out of bounds!
                     EncounterEnemyType.PREVIOUS_FLOOR => [.. _context.EncounterTable.Where(m => m.Rank == Math.Clamp(_context.CurrentFloor + 0, 1, 3))], // Make sure floor not out of bounds!
                     EncounterEnemyType.FIRST_FLOOR => [.. _context.EncounterTable.Where(m => m.Rank == 1)],
-                    EncounterEnemyType.FAMILY => [.. GetFamilyHash(speciesUsed)],
+                    EncounterEnemyType.FAMILY => [.. PokemonSpecies.GetFamilySet(speciesUsed)],
                     EncounterEnemyType.SPECIFIC_TRAINER => [], // Yeah this needs to be resolved later on
                     EncounterEnemyType.NONE => throw new Exception("Enemy was not defined properly and still has NONE as type"),
                     _ => throw new Exception("Unknown scripted enemy type"),

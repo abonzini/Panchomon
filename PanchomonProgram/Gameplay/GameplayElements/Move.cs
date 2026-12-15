@@ -45,6 +45,7 @@ namespace Gameplay.GameplayElements
             TilesAffected = [(1, 0)]
         };
         // Properties
+        public int SpeciesLearned = 0; // How many species learn this (i.e. determine if this is a signature move)
         public PokemonType Type = PokemonType.NONE;
         public MoveCategory Category = MoveCategory.STATUS;
         public int Bars = 3; // How many charging bars it takes

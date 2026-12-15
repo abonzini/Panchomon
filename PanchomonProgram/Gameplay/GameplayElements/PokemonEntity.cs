@@ -7,8 +7,8 @@
         public bool IsShiny = false;
         public PokeBall PokeBall = null;
         public Nature Nature = null;
-        public Move[] Moves = [null, null]; // The intrinsic moves of the mon
-        public MoveDisk[] MoveDisks = [null, null]; // Same with move disks
+        public Move[] Moves = [null, null, null]; // The intrinsic moves of the mon
+        public MoveDisk MoveDisk = null; // Same with move disks
         public Ability[] Abilities = [null, null, null]; // Abilities is always a 3-element list
         public bool[] AbilityActive = [true, false, false];
         public HeldItem HeldItem = null;

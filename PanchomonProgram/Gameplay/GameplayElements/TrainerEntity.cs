@@ -68,8 +68,8 @@ namespace Gameplay.GameplayElements
                                 3 => $"{thePokemon.PokeBall.Name},,{thePokemon.Nature.Name},,",
                                 // Moves
                                 4 => $"{(thePokemon.Moves[0] != null ? thePokemon.Moves[0].Name : "No Move")},,{(thePokemon.Moves[1] != null ? thePokemon.Moves[1].Name : "No Move")},,",
-                                // Move Disks
-                                5 => $"{(thePokemon.MoveDisks[0] != null ? thePokemon.MoveDisks[0].Name : "No Move Disk")},,{(thePokemon.MoveDisks[0] != null ? thePokemon.MoveDisks[1].Name : "No Move Disk")},,",
+                                // A Move and a Disk
+                                5 => $"{(thePokemon.Moves[2] != null ? thePokemon.Moves[2].Name : "No Move")},,{(thePokemon.MoveDisk != null ? thePokemon.MoveDisk.Name : "No Move Disk")},,",
                                 // Abilities (3 of them)
                                 6 or 7 or 8 => $"{(thePokemon.Abilities[pokemonLine - 6] != null ? thePokemon.Abilities[pokemonLine - 6].Name : "No Ability")},,,{thePokemon.AbilityActive[pokemonLine - 6].ToString().ToUpper()},",
                                 // Item Slot
@@ -138,18 +138,6 @@ namespace Gameplay.GameplayElements
         {
             if (!Pokemon.Contains(monToEvolve)) throw new Exception("The trainer doesn't own this Pokemon!");
             PokemonSpecies chosenEvo = GeneralUtilities.GetRandomPick([.. monToEvolve.Species.Evos.Where(e => e.Types.Contains(plateUsed.Type))], rng); // Gets the potential evos and chooses one of them
-            // The issue with moves is that the mon can gain lose or switch stabs and want to keep it fair, while not modifying other useful stuff
-            Move stab = monToEvolve.Moves[0]; // First move was a stab
-            if (!chosenEvo.Types.Contains(stab.Type)) // Need to redo stab!!
-            {
-                // Copy of stab algorithm bc I'm lazy
-                List<Move> availableMoves = [.. chosenEvo.Moveset];
-                availableMoves.Remove(monToEvolve.Moves[1]); // Remove move 2
-                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && chosenEvo.Types.Contains(m.Type))];
-                if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)];
-                if (filteredMoves.Count == 0) filteredMoves = availableMoves;
-                monToEvolve.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng);
-            }
             // The issue with abilities is that sometimes mons abilities will switch on evo and sometimes from many->1 or whatever so I make a list
             List<Ability> abiltiesOnlyInPrevo = [.. monToEvolve.Species.Abilities.Where(a => !chosenEvo.Abilities.Contains(a))];
             List<Ability> abiltiesOnlyInEvo = [.. chosenEvo.Abilities.Where(a => !monToEvolve.Species.Abilities.Contains(a))];
@@ -157,6 +145,8 @@ namespace Gameplay.GameplayElements
             // Ok finally do the evo itself
             monToEvolve.Species = chosenEvo;
             GeneralUtilities.AddtemToCountDictionary(EvoPlates, plateUsed, -1); // Remove the evo plate
+            // Change evovled mon moves, trying to use new stabs, sig moves, but also keep the same as much as possible
+            GameplayElementsContainer.GameplayElementsContainer.RollPokemonMoves(monToEvolve, rng, monToEvolve.Moves);
             // And now a quickeroony ability swap (or add!) in case of new or obsolete abilities
             int evoI = 0;
             for (int i = 0; i < monToEvolve.Abilities.Length; i++) // Go one by one in abilities and set them

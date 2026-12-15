@@ -47,15 +47,8 @@ namespace Gameplay.GameplayElementsContainer
         {
             // Naturally, some aspects like speices, nickname, pokeball are not changed here
             mon.Nature = GeneralUtilities.GetRandomPick([.. Natures.Values], rng);
-            List<Move> availableMoves = [.. mon.Species.Moveset];
-            // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
-            List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
-            if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
-            if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
-            mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng); // Pick one
-            availableMoves.Remove(mon.Moves[0]); // Remove from list, to reroll move 2
-            // Reroll move 2
-            mon.Moves[1] = GeneralUtilities.GetRandomPick(availableMoves, rng);
+            // Then moves, it's own moster
+            RollPokemonMoves(mon, rng);
             // Then abilities, simpler
             List<Ability> availableAbilities = [.. mon.Species.Abilities];
             GeneralUtilities.ShuffleList(availableAbilities, rng); // Shuffle it
@@ -69,6 +62,46 @@ namespace Gameplay.GameplayElementsContainer
                 {
                     mon.Abilities[i] = null;
                 }
+            }
+        }
+        /// <summary>
+        /// (Re)Rolls Pokemon moves so they always contain a stab and signatures, rest random, if any
+        /// </summary>
+        /// <param name="mon">Pokemon whose moves to reroll</param>
+        /// <param name="rng">Rng to use</param>
+        /// <param name="tryEnforceMoves">Moves that will try to enforce into the mon unless there's absolutely better option, in that order exactly</param>
+        public static void RollPokemonMoves(PokemonEntity mon, Random rng, Move[] tryEnforceMoves = null)
+        {
+            tryEnforceMoves ??= [null, null, null]; // No enforced moves
+            List<Move> availableMoves = [.. mon.Species.Moveset];
+            // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
+            List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
+            if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
+            if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
+            if (filteredMoves.Any(m => m.SpeciesLearned == 1)) // Filter to look for signature moves (moves that are learned by a single species, will add here)
+            {
+                filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned == 1)];
+            }
+            if (tryEnforceMoves[0] != null && filteredMoves.Contains(tryEnforceMoves[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
+            {
+                filteredMoves = [tryEnforceMoves[0]];
+            }
+            mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng); // Pick one
+            availableMoves.Remove(mon.Moves[0]); // Remove from list, to reroll other moves
+            // Reroll rest of moves
+            for (int i = 1; i < mon.Moves.Length; i++)
+            {
+                List<Move> nextMoveSet = [.. availableMoves];
+                if (nextMoveSet.Any(m => m.SpeciesLearned == 1)) // Continue searching for signature moves
+                {
+                    nextMoveSet = [.. nextMoveSet.Where(m => m.SpeciesLearned == 1)];
+                }
+                if (tryEnforceMoves[i] != null && nextMoveSet.Contains(nextMoveSet[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
+                {
+                    nextMoveSet = [tryEnforceMoves[i]];
+                }
+                mon.Moves[i] = GeneralUtilities.GetRandomPick(availableMoves, rng);
+                availableMoves.Remove(mon.Moves[i]); // Remove from list, to reroll other moves
             }
         }
         /// <summary>

@@ -143,6 +143,7 @@ namespace Gameplay.GameplayElementsContainer
                 thePokemon.ImageUrl = fields[IMAGE_URL_FIELD].Trim();
             }
             // Next step, process the learnset
+            Dictionary<Move, HashSet<PokemonSpecies>> auxMoveSpeciesCounter = new Dictionary<Move, HashSet<PokemonSpecies>>(); // Aux to determine signature moves
             string[] learnsetLines = learnsetCsv.Split('\n');
             Dictionary<string, PokemonSpecies> pokemonToCalculateStill = Dex.ToDictionary(e => e.Key, e => e.Value);
             foreach (string learnsetLine in learnsetLines) // This one doesnt have labels
@@ -150,6 +151,7 @@ namespace Gameplay.GameplayElementsContainer
                 string[] fields = learnsetLine.Split(","); // Csv
                 string pokemonName = fields[0]; // First field is the move
                 PokemonSpecies thePokemon = pokemonToCalculateStill[pokemonName]; // Retrieve from DB, it HAS to be there
+                PokemonSpecies speciesRoot = thePokemon.GetFamilyRoot();
                 for (int i = 1; i < fields.Length; i++) // Then the moves
                 {
                     string moveName = fields[i].Trim();
@@ -168,15 +170,27 @@ namespace Gameplay.GameplayElementsContainer
                             {
                                 thePokemon.Moveset.UnionWith([.. Moves.Values]); // Just add all
                             }
-                            break; // Stop the rest because have all moves anyway lol
+                            break; // Stop the rest because have all moves anyway lol. This won't count as signature
                         }
                         else
                         {
                             thePokemon.Moveset.Add(move);
+                            // Also make it clear the move can be learned by these species
+                            if (!auxMoveSpeciesCounter.TryGetValue(move, out HashSet<PokemonSpecies> species))
+                            {
+                                species = new HashSet<PokemonSpecies>();
+                                auxMoveSpeciesCounter[move] = species;
+                            }
+                            species.Add(speciesRoot);
                         }
                     }
                 }
                 pokemonToCalculateStill.Remove(pokemonName);
+            }
+            // Next step, all learnsets calculated, determine which are signature moves
+            foreach (KeyValuePair<Move, HashSet<PokemonSpecies>> kvp in auxMoveSpeciesCounter)
+            {
+                kvp.Key.SpeciesLearned = kvp.Value.Count;
             }
             // Megas don't need movesets as they're not obtained or instantiated in the same ways as other mons
             foreach (string mega in pokemonToCalculateStill.Keys.Where(n => n.Contains("-Mega")))
@@ -388,18 +402,12 @@ namespace Gameplay.GameplayElementsContainer
                             if (monField != "No Move") newMon.Moves[0] = Moves[monField];
                             monField = nextLine[j + 2 + (monX * POKEMON_WIDTH)]; // M2
                             if (monField != "No Move") newMon.Moves[1] = Moves[monField];
-                            // 2 Move Disk line
+                            // 1 Move and 1 Disk line
                             nextLine = rows[i + 7 + (monY * POKEMON_HEIGHT)].Trim().Split(',');
-                            monField = nextLine[j + 0 + (monX * POKEMON_WIDTH)]; // Disk1
-                            if (monField != "No Move Disk")
-                            {
-                                newMon.MoveDisks[0] = GetMoveDisk(monField);
-                            }
-                            monField = nextLine[j + 2 + (monX * POKEMON_WIDTH)]; // Disk2
-                            if (monField != "No Move Disk")
-                            {
-                                newMon.MoveDisks[1] = GetMoveDisk(monField);
-                            }
+                            monField = nextLine[j + 0 + (monX * POKEMON_WIDTH)]; // M3
+                            if (monField != "No Move") newMon.Moves[2] = Moves[monField];
+                            monField = nextLine[j + 2 + (monX * POKEMON_WIDTH)]; // Disk
+                            if (monField != "No Move Disk") newMon.MoveDisk = GetMoveDisk(monField);
                             // Abilities line
                             for (int abilityIndex = 0; abilityIndex < newMon.Abilities.Length; abilityIndex++)
                             {

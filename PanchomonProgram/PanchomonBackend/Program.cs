@@ -166,8 +166,10 @@ namespace PanchomonBackend
                         Random rng = new Random(seed);
                         try
                         {
-                            GameSimulator.GameSimulator testSim = new GameSimulator.GameSimulator();
-                            testSim._debugTerrainGen = true; // ugh
+                            GameSimulator.GameSimulator testSim = new GameSimulator.GameSimulator
+                            {
+                                _debugTerrainGen = true // ugh
+                            };
                             testSim.AssembleBattlefield(sides, terrainGen, tags, rng);
                         }
                         catch (Exception e)

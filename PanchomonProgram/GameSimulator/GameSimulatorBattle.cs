@@ -11,6 +11,7 @@ namespace GameSimulator
         List<PokemonInstance> _ingameMonInstances = [];
         List<PhysicalInstance> _otherInstances = [];
         StatusCondition _sleepStatus = GameplayElementsContainer.GlobalData.StatusConditions["Sleep"];
+        bool _forceUpdate = false; // Whether the SM will force update of 0 timedelta, modifiablke by events that will force to recalculcate e.g. speeds and the sort
         /// <summary>
         /// Performs the battle simulation
         /// </summary>
@@ -36,6 +37,11 @@ namespace GameSimulator
             double nextTimeDelta = 0;
             while (!battleFinished)
             {
+                if (_forceUpdate) // Force update will force delta to 0
+                {
+                    nextTimeDelta = 0;
+                    _forceUpdate = false;
+                }
                 _ellapsedTime += nextTimeDelta; // Update clock
                 if (_debugBattleState) DebugDrawGrid($"[{_ellapsedTime}]");
                 // Update all mons
@@ -297,14 +303,13 @@ namespace GameSimulator
             // Execute whatever the current state needs to do
             InstanceState newState = ExecuteState(instance, updateDelta);
             // Finally, if there's a new state either caused by state transition, will execute its beginning (init)
-            bool forceUpdate = false;
             if (instance.Sm.State != newState)
             {
                 instance.Sm.State = newState; // Apply new state
-                forceUpdate = StartState(instance);
+                StartState(instance);
             }
             // Should be good? Return the needed update time for this sm
-            return forceUpdate ? 0 : GetNextUpdateTime(instance);
+            return GetNextUpdateTime(instance);
         }
         /// <summary>
         /// Clears the interrupt state to NONE (avoid bugs?)
@@ -474,10 +479,8 @@ namespace GameSimulator
         /// Begins a new state in this instance, already set in sm
         /// </summary>
         /// <param name="instance">Instance to apply beginning of state</param>
-        ///<returns>Whether to force update of timer when state is entered, e.g. to make an instant check (when entering targeting mode, so it avoids needing to take a step)</returns>
-        bool StartState(PhysicalInstance instance)
+        void StartState(PhysicalInstance instance)
         {
-            bool forceRefresh = false;
             switch (instance.Sm.State)
             {
                 case InstanceState.START_PHASE:
@@ -493,7 +496,7 @@ namespace GameSimulator
                     mon.Sm.StateCounter = FetchMonCurrentMove(mon).Bars;
                     break;
                 case InstanceState.TARGETING:
-                    forceRefresh = true;
+                    _forceUpdate = true; // A mon that enters target may be able to insta-hit opp if in right place so an update needs to be made to target + decide
                     instance.Sm.StateCounter = TARGET_PHASE_TIMEOUT; // Set targeting phase timeout
                     break;
                 // States that do no extra stuff when they begin, either because their counters were already set or whatever
@@ -513,7 +516,6 @@ namespace GameSimulator
                 default: // Unknown and unhandled states need to be consciously added
                     throw new Exception($"State {instance.Sm.State} not implemented");
             }
-            return forceRefresh;
         }
         /// <summary>
         /// Makes instance perform a step in a direction

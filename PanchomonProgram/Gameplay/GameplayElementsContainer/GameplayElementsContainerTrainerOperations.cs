@@ -79,23 +79,16 @@ namespace Gameplay.GameplayElementsContainer
                 ItemType itemType = GetItemType(item);
                 List<PokemonEntity> validMons = itemType switch
                 {
-                    ItemType.MOVE_DISK => [.. newTrainer.Pokemon.Where(m => m.MoveDisks.Contains(null))], // Only equip to mons that have empty move slots
+                    ItemType.MOVE_DISK => [.. newTrainer.Pokemon.Where(m => m.MoveDisk == null)], // Only equip to mons that have empty move disk space
                     ItemType.HELD_ITEM => [.. newTrainer.Pokemon.Where(p => p.HeldItem == null && HeldItems[item].IsUseful(p))], // Only on mons who can actually use this shit and have no item already
                     _ => [] // No mons will attempt to equip this
                 };
                 PokemonEntity monToEquip = GeneralUtilities.GetRandomPick(validMons, rng); // Will apply to a random mon
-                if (itemType == ItemType.MOVE_DISK) // Equip in first blank slot
+                if (itemType == ItemType.MOVE_DISK)
                 {
-                    if (monToEquip.MoveDisks[0] == null)
-                    {
-                        monToEquip.MoveDisks[0] = GetMoveDisk(item);
-                    }
-                    else
-                    {
-                        monToEquip.MoveDisks[1] = GetMoveDisk(item); // Should never override as this would have not been a valid mon
-                    }
+                    monToEquip.MoveDisk = GetMoveDisk(item);
                 }
-                if (itemType == ItemType.HELD_ITEM) // Equip in first blank slot
+                if (itemType == ItemType.HELD_ITEM)
                 {
                     monToEquip.HeldItem = HeldItems[item];
                 }
@@ -104,12 +97,9 @@ namespace Gameplay.GameplayElementsContainer
             foreach (PokemonEntity mon in newTrainer.Pokemon)
             {
                 // First, moves. If move disk slot is empty, add blank disks
-                for (int i = 0; i < mon.MoveDisks.Length; i++)
+                if (mon.MoveDisk == null && GeneralUtilities.GetRandomBool(powerLevel, rng)) // If move disk slot empty, add a blank disk depending on power luck
                 {
-                    if (mon.MoveDisks[i] == null && GeneralUtilities.GetRandomBool(powerLevel, rng)) // If move disk slot empty, add a blank disk depending on power luck
-                    {
-                        mon.MoveDisks[i] = GetMoveDisk(MoveDisk.BLANK_DISK);
-                    }
+                    mon.MoveDisk = GetMoveDisk(MoveDisk.BLANK_DISK);
                 }
                 // Then, abilities. Try enabling them
                 for (int i = 1; i < mon.Abilities.Length; i++)
@@ -180,21 +170,18 @@ namespace Gameplay.GameplayElementsContainer
                     }
                 }
                 // Move disks
-                for (int j = 0; j < mon.MoveDisks.Length; j++)
+                if (mon.MoveDisk != null)
                 {
-                    if (mon.MoveDisks[j] != null)
+                    // Prioritize consuming blank disk and otherwise try to see if there's copies of the same disk
+                    MoveDisk replacementDisk = trainer.MoveDisks.Keys.Where(d => d.IsSacrificial).FirstOrDefault();
+                    if (replacementDisk == null && trainer.MoveDisks.ContainsKey(mon.MoveDisk)) replacementDisk = mon.MoveDisk;
+                    if (replacementDisk != null) // Can use a a disk to keep active
                     {
-                        // Prioritize consuming blank disk and otherwise try to see if there's copies of the same disk
-                        MoveDisk replacementDisk = trainer.MoveDisks.Keys.Where(d => d.IsSacrificial).FirstOrDefault();
-                        if (replacementDisk == null && trainer.MoveDisks.ContainsKey(mon.MoveDisks[j])) replacementDisk = mon.MoveDisks[0];
-                        if (replacementDisk != null) // Can use a gummy to keep active
-                        {
-                            GeneralUtilities.AddtemToCountDictionary(trainer.MoveDisks, replacementDisk, -1);
-                        }
-                        else // Otherwise, the ability can't be maintained anymore
-                        {
-                            mon.MoveDisks[j] = null;
-                        }
+                        GeneralUtilities.AddtemToCountDictionary(trainer.MoveDisks, replacementDisk, -1);
+                    }
+                    else // Otherwise, the ability can't be maintained anymore
+                    {
+                        mon.MoveDisk = null;
                     }
                 }
             }
