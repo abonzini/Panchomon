@@ -22,13 +22,18 @@ namespace GameSimulator
                             PokemonInstance targetMon = (PokemonInstance)affectedTile.Occupier;
                             damagesApplied[targetMon] = ApplyDamageFormula(moveUsed, caster, targetMon, bpMods[i]);
                         }
+                        else
+                        {
+                            // Nothing yet but can technically hit inanimate objects
+                        }
                     }
                 }
             }
             // Now that all damages have been calculated, apply them
             foreach (KeyValuePair<PokemonInstance, double> damageInstance in damagesApplied)
             {
-                damageInstance.Key.HpPercent -= damageInstance.Value; // Just apply it then. Death will be resolved later on but at this stage we know if the move killed or not...
+                double monHp = GetMonStat(damageInstance.Key, MonStat.HP); // Calculate percentage to be removed
+                damageInstance.Key.HpPercent -= damageInstance.Value / monHp; // Apply. Death will be resolved later on but at this stage we know if the move killed or not...
             }
         }
     }

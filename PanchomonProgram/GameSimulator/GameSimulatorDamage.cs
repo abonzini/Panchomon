@@ -9,10 +9,11 @@ namespace GameSimulator
         /// <summary>
         /// Applies damage formula as Caster -> Move -> Receiver and the Bp mod in case other stuff is needed
         /// </summary>
-        /// <param name="moveUsed"></param>
-        /// <param name="caster"></param>
-        /// <param name="bpMod"></param>
-        /// <returns></returns>
+        /// <param name="moveUsed">Which move was used</param>
+        /// <param name="caster">Who casted it</param>
+        /// <param name="receiver">Who receives it</param>
+        /// <param name="bpMod">Any BP mods applied to the basic BP that will otherwise be used</param>
+        /// <returns>The damage in HitPoints done to the receiving mon</returns>
         double ApplyDamageFormula(Move moveUsed, PokemonInstance caster, PokemonInstance receiver, double bpMod)
         {
             double absoluteDamage = 0; // Absolute damage in Hit Points
@@ -60,7 +61,7 @@ namespace GameSimulator
                     throw new Exception("This damage case is not handled by damage formula");
             }
             // At this point, we know the HP of the receiver to be subtracted, so we just return the proportional based on hp%
-            return absoluteDamage / receiverHp;
+            return absoluteDamage;
         }
     }
 }
