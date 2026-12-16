@@ -25,7 +25,13 @@ White Monastery         - DarkFigFly    - Regice    (titan plate 5)
 Rub-a-Dub pond          - FaiNorWat     - Regigigas (titan plate 6)
 
 TODO:
-- Game engine refining and unstuuck
+- Remove nonsolid occupiers. Occupiers are always solid and laser/wind mechanics can be done by tracking tiles and isntances without placing them
+- Add more moves into spreadsheet
+- Implement basic moves, those that operate on caster ref and have few additional effects (may add a couple tho)
+- Full randomize sims, battle A vs B (no fimmy) to test whether this fomat is ok
+- If ok, rethink a bit the current numbers (drop chances, shop items, expl tickets, redo pricings and loop, rewrite doc)
+- Finish remaining moves, state machine, mechanics
+- Onwards...
 
 - Natures (when looking for target, range is considered, look for targets WITHIN RANGE, max range unless otherwise):
     - Serious (template and default behaviour):
@@ -92,10 +98,7 @@ TODO:
         - PREP: Looks for average position of all teammates (or that which is the closest to it, walkable)
         - READY: Serious
 
-- Graphics: tile proj:
-1-1-2
-With top end in 2-1-1-2 with top at 2
-And LR at 2-1-1-(1) that las tone could be 2 but would look a bit extra. LR Fits with top of new tile. Tentative size for now is a 31x24 which fits really well with 24x24 PMDO tiles 
+- Graphics: PMD-style topdown
 - Anim:
     - RendererState will be a common instance when generating something to render, choose base path and file name, current frame (and fps? I.e. all relevant info and resolutions)
     - IndividualRenderers which all inherit. They have an internal state and are given actions, either action one by one, or a queue of actions, maybe will be each renderer it's own thing
