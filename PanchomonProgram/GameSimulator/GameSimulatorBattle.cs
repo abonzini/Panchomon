@@ -306,48 +306,30 @@ namespace GameSimulator
                 }
             }
             // Execute whatever the current state needs to do
-            InstanceState newState = ExecuteState(instance, updateDelta);
-            // Finally, if there's a new state either caused by state transition, will execute its beginning (init)
-            if (instance.Sm.State != newState)
-            {
-                instance.Sm.State = newState; // Apply new state
-                StartState(instance);
-            }
+            ExecuteState(instance, updateDelta);
             // Should be good? Return the needed update time for this sm
             return GetNextUpdateTime(instance);
-        }
-        /// <summary>
-        /// Clears the interrupt state to NONE (avoid bugs?)
-        /// </summary>
-        /// <param name="sm"></param>
-        void CleanInterruptState(InstanceStateMachine sm)
-        {
-            sm.InterruptedFacing = Direction.NONE;
-            sm.InterruptedState = InstanceState.NONE;
-            sm.InterruptedStateCounter = 0;
         }
         /// <summary>
         /// Executes a state from a given state machine, i.e. engine does what's expected from this state, if anything
         /// </summary>
         /// <param name="instance">id of entity whose state updates</param>
         /// <param name="updateDelta">Update delta, to decide what to do and also update the timer if needed</param>
-        /// <returns>The new state, if any</returns>
-        InstanceState ExecuteState(PhysicalInstance instance, double updateDelta)
+        void ExecuteState(PhysicalInstance instance, double updateDelta)
         {
-            InstanceState newState = instance.Sm.State;
-            switch (newState)
+            switch (instance.Sm.State)
             {
                 case InstanceState.START_PHASE:
                     instance.Sm.StateCounter -= updateDelta;
                     if (instance.Sm.StateCounter <= 0) // Time to go to prep stage!
                     {
                         // Time to switch into prep state, with the mon charging a move and all that
-                        newState = InstanceState.PREPARATION;
                         PokemonInstance mon = (PokemonInstance)instance;
                         if (mon.NextMovePicker >= mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
                         {
                             RefreshMonMoves(mon);
                         }
+                        EnterNewState(instance, InstanceState.PREPARATION);
                     }
                     break;
                 case InstanceState.END_PHASE:
@@ -355,9 +337,9 @@ namespace GameSimulator
                     if (instance.Sm.StateCounter <= 0) // Time to go to start phase after applying end of turn effects and choosing next move
                     {
                         // TODO EOT effects
-                        newState = InstanceState.START_PHASE;
                         PokemonInstance mon = (PokemonInstance)instance;
                         mon.NextMovePicker++;
+                        EnterNewState(instance, InstanceState.START_PHASE);
                     }
                     break;
                 case InstanceState.PREPARATION:
@@ -367,7 +349,7 @@ namespace GameSimulator
                         instance.Sm.StateCounter -= updateDelta * GetMonMoveChargeSpeed(mon, speedMuliplier); // Just load the move bar
                         if (instance.Sm.StateCounter <= 0) // Once the mon charges all bars, the mon switches automatically to targeting mode
                         {
-                            newState = InstanceState.TARGETING;
+                            EnterNewState(instance, InstanceState.TARGETING);
                         }
                     }
                     break;
@@ -377,14 +359,14 @@ namespace GameSimulator
                         PokemonInstance mon = (PokemonInstance)instance;
                         if (mon.Sm.Target.Coord == mon.AssociatedTile.Coord) // Move can now be performed, mon is in the correct place and is able to go!
                         {
-                            newState = InstanceState.USING_MOVE; // TODO: At some point, this becomes more complex as we need to ask the move what to do after locking target
+                            EnterNewState(instance, InstanceState.USING_MOVE); // TODO: At some point, this becomes more complex as we need to ask the move what to do after locking target
                         }
                         else // Otherwise just continue waiting for the opportunity
                         {
                             instance.Sm.StateCounter -= updateDelta;
                             if (instance.Sm.StateCounter <= 0) // Meaning the move reached a timeout and mon lost the window for targeting
                             {
-                                newState = InstanceState.END_PHASE;
+                                EnterNewState(instance, InstanceState.END_PHASE);
                             }
                         }
                     }
@@ -398,7 +380,7 @@ namespace GameSimulator
                         instance.Sm.StateCounter -= updateDelta;
                         if (instance.Sm.StateCounter <= 0) // TODO: Implement moves SM as moves get more comples
                         {
-                            newState = InstanceState.MOVE_FINISHED;
+                            EnterNewState(instance, InstanceState.MOVE_FINISHED);
                         }
                     }
                     break;
@@ -406,7 +388,7 @@ namespace GameSimulator
                     instance.Sm.StateCounter -= updateDelta;
                     if (instance.Sm.StateCounter <= 0) // Move to end phase, nothing to do here
                     {
-                        newState = InstanceState.END_PHASE;
+                        EnterNewState(instance, InstanceState.END_PHASE);
                     }
                     break;
                 case InstanceState.FLINCH: // Flinch state will resume the state as if nothing happened (probably)
@@ -414,11 +396,7 @@ namespace GameSimulator
                     if (instance.Sm.StateCounter <= 0) // Flinch ended, will restore state
                     {
                         // TODO Check with move if it's ok to restore, or instead jump elsewhere
-                        newState = instance.Sm.InterruptedState; // Nothing happened here lmao
-                        instance.Sm.Facing = instance.Sm.InterruptedFacing;
-                        instance.Sm.State = newState; // Restore state as if nothing happened
-                        instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter;
-                        CleanInterruptState(instance.Sm);
+                        RecoverFromInterruptedState(instance);
                     }
                     break;
                 case InstanceState.KNOCKBACK:
@@ -431,12 +409,7 @@ namespace GameSimulator
                         if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Restoration like when flinching
-                            newState = instance.Sm.InterruptedState;
-                            instance.Sm.Facing = instance.Sm.InterruptedFacing;
-                            instance.Sm.State = newState;
-                            instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter;
-                            CleanInterruptState(instance.Sm);
-
+                            RecoverFromInterruptedState(instance);
                         }
                     }
                     break;
@@ -448,12 +421,11 @@ namespace GameSimulator
                         ((PokemonInstance)instance).StatusConditions.Remove(_sleepStatus); // Remove sleep since it elapsed
                         if (instance.Sm.InterruptedState != InstanceState.NONE) // If there was a state before (e.g. recover from interrupt)
                         {
-                            newState = instance.Sm.InterruptedState; // Restores indirectly, by forcing state to start again
-                            instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter; // Restore this just in case the state has no begin handler
+                            EnterNewState(instance, instance.Sm.InterruptedState); // Restores indirectly, by forcing state to start again
                         }
                         else
                         {
-                            newState = InstanceState.START_PHASE;
+                            EnterNewState(instance, InstanceState.START_PHASE);
                         }
                         CleanInterruptState(instance.Sm);
                     }
@@ -479,17 +451,18 @@ namespace GameSimulator
                 // Move/Logic based states also do nothing but need to be constantly notifying the move/owner in order to eventually get unstuck from this
                 // Unrecognised or unimplemented states go here and will throw until i do something about them
                 default:
-                    throw new Exception($"State {newState} not implemented");
+                    throw new Exception($"State {instance.Sm.State} not implemented");
             }
-            return newState;
         }
         /// <summary>
-        /// Begins a new state in this instance, already set in sm
+        /// Enters a new state (puts the sm in the correct values)
         /// </summary>
-        /// <param name="instance">Instance to apply beginning of state</param>
-        void StartState(PhysicalInstance instance)
+        /// <param name="instance">Which instance</param>
+        /// <param name="newState">Which state</param>
+        void EnterNewState(PhysicalInstance instance, InstanceState newState)
         {
-            switch (instance.Sm.State)
+            instance.Sm.State = newState; // Apply new state
+            switch (newState)
             {
                 case InstanceState.START_PHASE:
                     instance.Sm.StateCounter = 0;
@@ -526,6 +499,27 @@ namespace GameSimulator
             }
         }
         /// <summary>
+        /// Recovers an instance from interrupted state
+        /// </summary>
+        /// <param name="instance"></param>
+        void RecoverFromInterruptedState(PhysicalInstance instance)
+        {
+            instance.Sm.Facing = instance.Sm.InterruptedFacing;
+            instance.Sm.State = instance.Sm.InterruptedState;
+            instance.Sm.StateCounter = instance.Sm.InterruptedStateCounter;
+            CleanInterruptState(instance.Sm);
+        }
+        /// <summary>
+        /// Clears the interrupt state to NONE (avoid bugs?)
+        /// </summary>
+        /// <param name="sm"></param>
+        void CleanInterruptState(InstanceStateMachine sm)
+        {
+            sm.InterruptedFacing = Direction.NONE;
+            sm.InterruptedState = InstanceState.NONE;
+            sm.InterruptedStateCounter = 0;
+        }
+        /// <summary>
         /// Makes instance perform a step in a direction
         /// </summary>
         /// <param name="instance">Instance to use</param>
@@ -544,6 +538,45 @@ namespace GameSimulator
                 result = true; // Step succesful
             }
             return result;
+        }
+        /// <summary>
+        /// Applies the flinch state to a mon
+        /// </summary>
+        /// <param name="mon">Which mon</param>
+        /// <param name="duration">How long the flinch will last (min)</param>
+        /// <param name="flinchDirection">Direction where flinched mon is facing</param>
+        /// <returns></returns>
+        bool ApplyFlinch(PokemonInstance mon, double duration, Direction flinchDirection)
+        {
+            // If mon is already flinched, then it's not interrupted, the counter is just updated and flinch refreshed
+            bool success = true;
+            if (mon.Sm.State == InstanceState.FLINCH)
+            {
+                mon.Sm.Facing = flinchDirection;
+                mon.Sm.StateCounter = Math.Max(mon.Sm.StateCounter, duration); // Just update duration to highest value (normally the largest)
+            }
+            // Sleep can't be interrupted, as the restoration of the state may be weird and we don't want to actually wake up on hit...
+            else if (mon.Sm.State == InstanceState.SLEEP)
+            {
+                success = false;
+            }
+            else
+            {
+                if (mon.Sm.State == InstanceState.KNOCKBACK) // Knockback status is insta done and then replaced by flinch
+                {
+                    mon.Sm.AuxVariables.Remove(SmVariable.MOVEMENT_STATE_REMAINING_TILES); // Terminate knockback on the spot
+                    RecoverFromInterruptedState(mon); // Recovers the mon state, cancelling the knockback
+                }
+                // Interrupt with flinch
+                mon.Sm.InterruptedState = mon.Sm.State;
+                mon.Sm.InterruptedFacing = mon.Sm.Facing;
+                mon.Sm.InterruptedStateCounter = mon.Sm.StateCounter;
+                // New state (flinch)
+                mon.Sm.State = InstanceState.FLINCH;
+                mon.Sm.Facing = flinchDirection;
+                mon.Sm.StateCounter = duration;
+            }
+            return success;
         }
         #endregion
     }

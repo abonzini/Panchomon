@@ -391,7 +391,8 @@ namespace PanchomonBackend
                 };
                 GameSimulator.GameSimulator sim = new GameSimulator.GameSimulator();
                 GameOutcome outcome = sim.Simulate([trainer1, trainer2], gameParams, _rng); // Simulates the game
-                Console.Write($"Post {trainer1.Name} vs {trainer2.Name}"); // TODO: Add a bit more info about scores and stuff once actually applied
+                match.Score1 = trainer1.PokemonInTeam.Where(m => m.HpPercent > 0).Count();
+                match.Score2 = trainer2.PokemonInTeam.Where(m => m.HpPercent > 0).Count();
                 // Determine winner
                 if (outcome.WinningTeam == Side.BOTTOM)
                 {
@@ -401,6 +402,7 @@ namespace PanchomonBackend
                 {
                     match.Winner = match.Player2Index;
                 }
+                Console.WriteLine($"Post {trainer1.Name} vs {trainer2.Name}: {_participants[match.Winner].Name} won"); // TODO: Add a bit more info about scores and stuff once actually applied
             }
         }
         /// <summary>

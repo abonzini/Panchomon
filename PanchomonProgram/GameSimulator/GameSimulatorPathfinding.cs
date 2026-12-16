@@ -111,38 +111,17 @@ namespace GameSimulator
                         return dmg;
                     }
                     double cummulativeBp = 0;
-                    for (int i = 0; i < move.TargetingMode.TilesAffected.Count; i++) // Check each affected tile
+                    foreach ((Vector2D nextAffectedTile, double bp, Direction kbDir) in move.TargetingMode.GetAffectedTileEffects(tile, dir))
                     {
-                        // For this tile, check the BP and knockback
-                        double bp = move.TargetingMode.BpApplied?.Count switch
-                        {
-                            null or 0 => 1,
-                            1 => move.TargetingMode.BpApplied[0],
-                            _ => move.TargetingMode.BpApplied[i],
-                        };
-                        Direction kb = move.TargetingMode.KnockBackDirection?.Count switch
-                        {
-                            null or 0 => Direction.NONE,
-                            1 => move.TargetingMode.KnockBackDirection[0],
-                            _ => move.TargetingMode.KnockBackDirection[i],
-                        };
-                        // Now examine the tile itself, who gets hit
-                        Vector2D nextAffectedDirection = move.TargetingMode.TilesAffected[i];
-                        (int forwardOffset, int latOffset) = (nextAffectedDirection.X, nextAffectedDirection.Y);
-                        // Create delta X and Y relative to reference tile
-                        Vector2D longDelta = Vector2D.GetLongDelta(dir);
-                        Vector2D latDelta = Vector2D.GetLatDelta(dir);
-                        Vector2D nextAffectedTile = tile + (longDelta * forwardOffset) + (latDelta * latOffset);
                         // Check who or what is here
                         Tile nextTile = GetTileIfValid(nextAffectedTile);
                         if (nextTile != null && nextTile.Occupier != null)
                         {
                             PhysicalInstance hitInstance = nextTile.Occupier; // Check who just was hit here, add the corresponding Bp to it, negative if it harms allies
                             cummulativeBp += CalculateEffectOnInstance(hitInstance, bp);
-                            if (kb != Direction.NONE)
+                            if (kbDir != Direction.NONE)
                             {
                                 // Move also contains knockback, so estimate this
-                                Direction kbDir = Vector2D.RotateClockwise(dir, Vector2D.GetRotationSteps(dir, kb)); // This is the KB dir where the entity will be launched, assume infinite dist
                                 RaycastParams raycastParams = new RaycastParams()
                                 {
                                     LimitedDiagonal = movableObjects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect

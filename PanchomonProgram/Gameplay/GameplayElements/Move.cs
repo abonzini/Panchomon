@@ -66,7 +66,8 @@ namespace Gameplay.GameplayElements
                 Vector2D longDelta = Vector2D.GetLongDelta(dir);
                 Vector2D latDelta = Vector2D.GetLatDelta(dir);
                 Vector2D nextAffectedTile = source + (longDelta * forwardOffset) + (latDelta * latOffset);
-                yield return (nextAffectedTile, bp, kb);
+                Direction kbDir = (kb != Direction.NONE) ? Vector2D.RotateClockwise(dir, Vector2D.GetRotationSteps(dir, kb)) : Direction.NONE; // This is the KB dir where the entity will be launched, assume infinite dist
+                yield return (nextAffectedTile, bp, kbDir);
             }
         }
     }
@@ -86,6 +87,7 @@ namespace Gameplay.GameplayElements
         public int EffectPower = 0; // I.e. BP or anything that helps to calculate the damage
         public EffectType EffectType = EffectType.DAMAGE_FORMULA;
         public MoveTargetingMode TargetingMode; // A null list means move doesn't target nor seeks target (e.g. target self)
+        public double FlinchOnHitDuration = 1; // How much time of the base flinch time this move will apply to targets hit (0 if move doesn't flinch)
         // Hooks
         /// <summary>
         /// Requests the move to be used/casted
@@ -106,14 +108,10 @@ namespace Gameplay.GameplayElements
         static void BasicTargetingDamageApply(Move move, IGameSimulatorApi gameSim, PokemonInstance caster)
         {
             // Simply iterate through the targeting mode, which already contains tentative BP 
-            List<Vector2D> tiles = [];
-            List<double> bpMods = [];
-            foreach ((Vector2D, double, Direction) nextTileEffect in move.TargetingMode.GetAffectedTileEffects(caster.AssociatedTile.Coord, caster.Sm.Facing))
+            foreach ((Vector2D tile, double bpMod, Direction kbDir) in move.TargetingMode.GetAffectedTileEffects(caster.AssociatedTile.Coord, caster.Sm.Facing))
             {
-                tiles.Add(nextTileEffect.Item1);
-                bpMods.Add(nextTileEffect.Item2);
+                gameSim.RequestMoveDamageAtTile(tile, move, caster, bpMod, kbDir);
             }
-            gameSim.RequestMoveDamageAtTiles(tiles, move, caster, bpMods);
         }
         // Aux Methods
         public override string GetDescription()
