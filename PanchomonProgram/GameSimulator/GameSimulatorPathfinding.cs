@@ -80,15 +80,23 @@ namespace GameSimulator
             else // If targeting, need to get proper targets and tile locations
             {
                 HashSet<PhysicalInstance> enemies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team != caster.AssociatedTrainer.Team)]; // All the mons not from team. Save here so that knockback effects can add up even if throwing object/ally
-                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team == caster.AssociatedTrainer.Team)]; // All allied  including meself mons
-                HashSet<PhysicalInstance> movableObjects = (move.TargetingMode.KnockBackDirection != null && move.TargetingMode.KnockBackDirection.Any(kb => kb != Direction.NONE)) ? [.. _otherInstances.Where(o => !o.Immovable)] : []; // For moves that can have a knockback, will consider movable objects also a valid target to calculate them
-                HashSet<PhysicalInstance> targets = [.. enemies, .. allies.Where(m => m != caster), .. movableObjects]; // Will try to target all except self, objects too if they're useful
+                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team == caster.AssociatedTrainer.Team && m != caster)]; // All allied mons but not me (which may be actually standing elsewhere)
+                HashSet<PhysicalInstance> objects = [];
+                if (move.TargetingMode.KnockBackDirection != null && move.TargetingMode.KnockBackDirection.Any(kb => kb != Direction.NONE)) // For moves that can have a knockback, will consider movable objects also a valid target to calculate them
+                {
+                    objects.UnionWith([.. _otherInstances.Where(o => !o.Immovable)]);
+                }
+                if (move.TargetingMode.Mode != TargetingLocation.CASTER_REF && move.TargetingMode.TilesAffected.Any(t => t != (0, 0))) // If move is not caster-ref (which always will manage to hit enemies from all angles, but this is also AOE stuff, there may be some targeting that may result from hitting an object and hurting enemy as part of AOE, which may be optimal
+                {
+                    objects.UnionWith([.. _otherInstances]); // Bit intensive but AOE ranged should not be that common
+                }
+                HashSet<PhysicalInstance> targets = [.. enemies, .. allies, .. objects]; // Will try to target all except self, objects too if they're useful
                 List<Direction> directionsToCheck = move.TargetingMode.Mode switch // Check nothing or all dirs depending on wtf the move does
                 {
                     TargetingLocation.ARC or TargetingLocation.RANGED_LINE => [Direction.NONE], // These ones have smart targeting and are symmetrical in area
                     _ => _allDirections, // These ones are coded only for foward and then the target is "rotated" to check
                 };
-                double GetMoveAreaEffectEstimation(Vector2D tile, Direction dir) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
+                double GetMoveAreaEffectEstimation(Vector2D tile, Direction dir, Vector2D casterTile) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
                 {
                     double CalculateEffectOnInstance(PhysicalInstance instance, double bpApplied)
                     {
@@ -97,7 +105,7 @@ namespace GameSimulator
                         {
                             dmg += bpApplied;
                         }
-                        else if (allies.Contains(instance))
+                        else if (allies.Contains(instance) || instance == caster)
                         {
                             if (bpApplied < 0) // meaning it's healing?! Heal my mon friend, but calculate effectiveness as the % of BP added (e.g. to make pollen puff competitive)
                             {
@@ -107,7 +115,7 @@ namespace GameSimulator
                             }
                             dmg -= bpApplied;
                         }
-                        else { }
+                        else { } // Objects don't count for damage
                         return dmg;
                     }
                     double cummulativeBp = 0;
@@ -115,16 +123,20 @@ namespace GameSimulator
                     {
                         // Check who or what is here
                         Tile nextTile = GetTileIfValid(nextAffectedTile);
-                        if (nextTile != null && nextTile.Occupier != null)
+                        if (nextTile != null && (nextTile.Occupier != null || nextAffectedTile == casterTile)) // If can hit something or it's where I am standing if casted here
                         {
-                            PhysicalInstance hitInstance = nextTile.Occupier; // Check who just was hit here, add the corresponding Bp to it, negative if it harms allies
+                            PhysicalInstance hitInstance = (nextAffectedTile == casterTile) ? caster : nextTile.Occupier; // Check who just was hit here, add the corresponding Bp to it, negative if it harms allies
                             cummulativeBp += CalculateEffectOnInstance(hitInstance, bp);
                             if (kbDir != Direction.NONE)
                             {
                                 // Move also contains knockback, so estimate this
+                                if (objects.Contains(hitInstance) && hitInstance.Immovable) // If it's an object, make sure is movable in order to consider KB
+                                {
+                                    continue; // No need to estimate KB for immovables
+                                }
                                 RaycastParams raycastParams = new RaycastParams()
                                 {
-                                    LimitedDiagonal = movableObjects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
+                                    LimitedDiagonal = objects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
                                 };
                                 foreach (Tile kbTile in RaycastDirection(nextAffectedTile, kbDir, raycastParams)) // This will essentially make the collision happen if entering non-null tile
                                 {
@@ -165,7 +177,7 @@ namespace GameSimulator
                                         if (CoordIsUsable(nextCasterTile, casterTile)) // Check if caster can actually go here
                                         {
                                             Direction casterDirection = Vector2D.GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection, nextCasterTile);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
                                                 result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
@@ -192,7 +204,7 @@ namespace GameSimulator
                                                 Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
                                                 Direction arrowDirection = Vector2D.GetFacingDirection(arrow);
                                                 // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
-                                                double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, arrowDirection);
+                                                double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, arrowDirection, nextStandingTile);
                                                 if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                                 {
                                                     result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
@@ -211,15 +223,15 @@ namespace GameSimulator
                                     };
                                     foreach (Tile tile in RaycastDirection(target.AssociatedTile.Coord, direction, rParams)) // Begin the most basic generic raycast forward
                                     {
-                                        Vector2D tileCoord = tile.Coord;
-                                        if (CoordIsUsable(tileCoord, casterTile)) // If coord valid move on
+                                        Vector2D standingTile = tile.Coord;
+                                        if (CoordIsUsable(standingTile, casterTile)) // If coord valid move on
                                         {
                                             // Move CAN be casted here and will hit opp with such direction
                                             Direction targetingDir = Vector2D.GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir, standingTile);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
-                                                result.Add(new TargetingContext(tileCoord, targetingDir, target), resultingDamage);
+                                                result.Add(new TargetingContext(standingTile, targetingDir, target), resultingDamage);
                                             }
                                         }
                                         else // Otherwise there's no point in continuing the raycast as we won't go through these things anyway
@@ -247,18 +259,18 @@ namespace GameSimulator
                                     {
                                         for (int standingY = begY; standingY <= endY; standingY++)
                                         {
-                                            Vector2D casterCoord = (standingX, standingY);
-                                            if (CoordIsUsable(casterCoord, casterTile)) // If caster is allowed to stand in this tile?
+                                            Vector2D standingTile = (standingX, standingY);
+                                            if (CoordIsUsable(standingTile, casterTile)) // If caster is allowed to stand in this tile?
                                             {
-                                                Direction dir = Vector2D.GetFacingDirection(target.AssociatedTile.Coord - casterCoord); // This is where caster will be facing
-                                                foreach (Tile tile in RaycastLine(casterCoord, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
+                                                Direction dir = Vector2D.GetFacingDirection(target.AssociatedTile.Coord - standingTile); // This is where caster will be facing
+                                                foreach (Tile tile in RaycastLine(standingTile, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
                                                 {
                                                     if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
                                                     {
-                                                        double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, dir);
+                                                        double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, dir, standingTile);
                                                         if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                                         {
-                                                            result.Add(new TargetingContext(casterCoord, dir, target), resultingDamage);
+                                                            result.Add(new TargetingContext(standingTile, dir, target), resultingDamage);
                                                         }
                                                     }
                                                     else // Otherwise there's no point in continuing the raycast as the projectile won't reach the target (maybe some other target, calculated elsewhere
