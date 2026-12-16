@@ -19,7 +19,7 @@ namespace GameSimulator
             if (!isValidTile)
             {
                 Tile tileToCheck = GetTileIfValid(coord); // Get the tile
-                if (tileToCheck != null && (tileToCheck.Occupier == null || !tileToCheck.Occupier.IsSolid)) isValidTile = true;
+                if (tileToCheck != null && tileToCheck.Occupier == null) isValidTile = true;
             }
             return isValidTile;
         }

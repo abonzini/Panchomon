@@ -32,7 +32,7 @@ namespace Gameplay.GameEngine
         /// <returns>Whether this tile will alter movement to entities moving through it</returns>
         public bool IsMovementAffected()
         {
-            return !(Surface.HindersMovement || (Occupier != null && Occupier.IsSolid)); // Tile not walkable depending on the surface or if it has an occupier
+            return !(Surface.HindersMovement || Occupier != null); // Tile not walkable depending on the surface or if it has an occupier
         }
         public bool CanSqueezeAround()
         {

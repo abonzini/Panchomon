@@ -529,7 +529,7 @@ namespace GameSimulator
             bool result = false;
             Vector2D newCoord = instance.AssociatedTile.Coord + Vector2D.GetLongDelta(instance.Sm.MovementDirection); // Calculate new tile
             Tile newTile = GetTileIfValid(newCoord);
-            if (newTile != null && (newTile.Occupier == null || !newTile.Occupier.IsSolid)) // If there's a valid tile we can go to
+            if (newTile != null && newTile.Occupier == null) // If there's a valid tile we can go to
             {
                 // Switch tiles
                 instance.AssociatedTile.Occupier = null;
