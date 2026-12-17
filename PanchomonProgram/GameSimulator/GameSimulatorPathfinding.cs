@@ -61,6 +61,27 @@ namespace GameSimulator
             // Add the remaining tiles
             return [.. verticalOffsets.Select(o => source + o), .. horizontaOffsets.Select(o => source + o), .. validDiags]; // Return the ones that can be reached
         }
+        /// <summary>
+        /// Gets all coords in a square area around a center, dictated by a move's range
+        /// </summary>
+        /// <param name="move">Which move</param>
+        /// <param name="center">Center of the area</param>
+        /// <returns>Iteratable coords one by one</returns>
+        IEnumerable<Vector2D> GetCoordsAroundMoveRange(Move move, Vector2D center)
+        {
+            bool rangeCheck = (move.TargetingMode.MaxRange != int.MaxValue); // Whether we need to check range
+            int begX = rangeCheck ? (center.X - move.TargetingMode.MaxRange) : 0;
+            int endX = rangeCheck ? (center.X + move.TargetingMode.MaxRange) : _grid.GetLength(0) - 1;
+            int begY = rangeCheck ? (center.Y - move.TargetingMode.MaxRange) : 0;
+            int endY = rangeCheck ? (center.Y + move.TargetingMode.MaxRange) : _grid.GetLength(1) - 1;
+            for (int x = begX; x <= endX; x++) // Check tiles within max range
+            {
+                for (int y = begY; y <= endY; y++)
+                {
+                    yield return (x, y);
+                }
+            }
+        }
         readonly List<Direction> _allDirections = [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW];
         /// <summary>
         /// Gets a dictionary of tile+orientations with the "score" for a move
@@ -74,13 +95,25 @@ namespace GameSimulator
             Vector2D casterTile = caster.AssociatedTile.Coord;
             if (move.TargetingMode == null) // Moves that have no targets can be done wherever tf they want
             {
-                result[new TargetingContext(casterTile, Direction.NONE, null)] = 1; // Caster does not need to move so it's the only option
-                // TODO foreach (Vector2D coord in GetAllUsableCoordsInField(casterTile)) and judge all tiles, see if any is "nice" for the mon e.g. any that increases charge speed, in that case these will be better, and will be the place where caster goes to kill time
+                // Mon prefers to move to a tile where it charges faster ig
+                foreach (Vector2D potentialTile in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()).Where(c => CoordIsUsable(c, casterTile)))
+                {
+                    // Hack: GetSpeedMultiplier is used directly because coord is not null (coordisusable)
+                    double improvement = GetMvtSpeedMultiplier(GetTileIfValid(potentialTile).Surface.GetSpeedMultiplier(caster));
+                    if (improvement > 1)
+                    {
+                        result[new TargetingContext(potentialTile, Direction.NONE, null)] = improvement;
+                    }
+                }
+                if (result.Count <= 0) // If no tiles presented an improvement for charging, then the mon will just stay in place
+                {
+                    result[new TargetingContext(casterTile, Direction.NONE, null)] = 1; // Caster does not need to move so it's the only option
+                }
             }
             else // If targeting, need to get proper targets and tile locations
             {
                 HashSet<PhysicalInstance> enemies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team != caster.AssociatedTrainer.Team)]; // All the mons not from team. Save here so that knockback effects can add up even if throwing object/ally
-                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team == caster.AssociatedTrainer.Team && m != caster)]; // All allied mons but not me (which may be actually standing elsewhere)
+                HashSet<PhysicalInstance> allies = [.. _ingameMonInstances.Where(m => m.AssociatedTrainer.Team == caster.AssociatedTrainer.Team)]; // All allied mons
                 HashSet<PhysicalInstance> objects = [];
                 if (move.TargetingMode.KnockBackDirection != null && move.TargetingMode.KnockBackDirection.Any(kb => kb != Direction.NONE)) // For moves that can have a knockback, will consider movable objects also a valid target to calculate them
                 {
@@ -90,13 +123,13 @@ namespace GameSimulator
                 {
                     objects.UnionWith([.. _otherInstances]); // Bit intensive but AOE ranged should not be that common
                 }
-                HashSet<PhysicalInstance> targets = [.. enemies, .. allies, .. objects]; // Will try to target all except self, objects too if they're useful
+                HashSet<PhysicalInstance> targets = [.. enemies, .. allies.Where(m => m != caster), .. objects]; // Will try to target all except self, objects too if they're useful
                 List<Direction> directionsToCheck = move.TargetingMode.Mode switch // Check nothing or all dirs depending on wtf the move does
                 {
                     TargetingLocation.ARC or TargetingLocation.RANGED_LINE => [Direction.NONE], // These ones have smart targeting and are symmetrical in area
                     _ => _allDirections, // These ones are coded only for foward and then the target is "rotated" to check
                 };
-                double GetMoveAreaEffectEstimation(Vector2D tile, Direction dir, Vector2D casterTile) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
+                double GetMoveAreaEffectEstimation(Vector2D tile, Direction dir) // Gets the cummulative damage applied to all entities when move is used on a specific tile. Tile means the place where move starts (not the target/projectile)
                 {
                     double CalculateEffectOnInstance(PhysicalInstance instance, double bpApplied)
                     {
@@ -105,7 +138,7 @@ namespace GameSimulator
                         {
                             dmg += bpApplied;
                         }
-                        else if (allies.Contains(instance) || instance == caster)
+                        else if (allies.Contains(instance) && instance != caster)
                         {
                             if (bpApplied < 0) // meaning it's healing?! Heal my mon friend, but calculate effectiveness as the % of BP added (e.g. to make pollen puff competitive)
                             {
@@ -115,7 +148,7 @@ namespace GameSimulator
                             }
                             dmg -= bpApplied;
                         }
-                        else { } // Objects don't count for damage
+                        else { } // Objects don't count for damage. Caster can't damage itself with a move
                         return dmg;
                     }
                     double cummulativeBp = 0;
@@ -136,7 +169,7 @@ namespace GameSimulator
                                 }
                                 RaycastParams raycastParams = new RaycastParams()
                                 {
-                                    LimitedDiagonal = objects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
+                                    Limited = objects.Contains(hitInstance) // Objects can go through diagonals, but not all mons TODO: Implement limber effect
                                 };
                                 foreach (Tile kbTile in RaycastDirection(nextAffectedTile, kbDir, raycastParams)) // This will essentially make the collision happen if entering non-null tile
                                 {
@@ -177,7 +210,7 @@ namespace GameSimulator
                                         if (CoordIsUsable(nextCasterTile, casterTile)) // Check if caster can actually go here
                                         {
                                             Direction casterDirection = Vector2D.GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection, nextCasterTile);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(nextCasterTile, casterDirection);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
                                                 result.Add(new TargetingContext(nextCasterTile, casterDirection, target), resultingDamage);
@@ -186,29 +219,21 @@ namespace GameSimulator
                                     }
                                 }
                                 break;
-                            case TargetingLocation.ARC: // In this case a square within area is valid
+                            case TargetingLocation.ARC: // In this case a square within enemy area is valid
                                 {
                                     // Finds location of target, calculates the relative direction then for each tile and then elaborates damage
-                                    bool rangeCheck = (move.TargetingMode.MaxRange != int.MaxValue); // Whether we need to check range
-                                    int begX = rangeCheck ? (casterTile.X - move.TargetingMode.MaxRange) : 0;
-                                    int endX = rangeCheck ? (casterTile.X + move.TargetingMode.MaxRange) : _grid.GetLength(0);
-                                    int begY = rangeCheck ? (casterTile.Y - move.TargetingMode.MaxRange) : 0;
-                                    int endY = rangeCheck ? (casterTile.Y + move.TargetingMode.MaxRange) : _grid.GetLength(1);
-                                    for (int x = begX; x <= endX; x++) // Check tiles within max range
+                                    Vector2D targetCoord = target.AssociatedTile.Coord;
+                                    foreach (Vector2D nextStandingTile in GetCoordsAroundMoveRange(move, targetCoord))
                                     {
-                                        for (int y = begY; y <= endY; y++)
+                                        if (CoordIsUsable(nextStandingTile, casterTile) && (nextStandingTile - casterTile).LinfModule >= move.TargetingMode.MinRange) // If tile is valid and respects min distance, we move on
                                         {
-                                            Vector2D nextStandingTile = (x, y);
-                                            if (CoordIsUsable(nextStandingTile, casterTile) && (nextStandingTile - casterTile).LinfModule >= move.TargetingMode.MinRange) // If tile is valid and respects min distance, we move on
+                                            Vector2D arrow = targetCoord - nextStandingTile;
+                                            Direction arrowDirection = Vector2D.GetFacingDirection(arrow);
+                                            // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
+                                            double resultingDamage = GetMoveAreaEffectEstimation(targetCoord, arrowDirection);
+                                            if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
-                                                Vector2D arrow = target.AssociatedTile.Coord - nextStandingTile;
-                                                Direction arrowDirection = Vector2D.GetFacingDirection(arrow);
-                                                // Have the tile location as well as it's direction w.r.t. target, now apply move effect to check
-                                                double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, arrowDirection, nextStandingTile);
-                                                if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
-                                                {
-                                                    result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
-                                                }
+                                                result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
                                             }
                                         }
                                     }
@@ -228,7 +253,7 @@ namespace GameSimulator
                                         {
                                             // Move CAN be casted here and will hit opp with such direction
                                             Direction targetingDir = Vector2D.GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir, standingTile);
+                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir);
                                             if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                             {
                                                 result.Add(new TargetingContext(standingTile, targetingDir, target), resultingDamage);
@@ -249,34 +274,55 @@ namespace GameSimulator
                                         minL = move.TargetingMode.MinRange,
                                         maxL = move.TargetingMode.MaxRange // Raycast has a limit range equal to max range
                                     };
+                                    // Finds location of target, calculates the relative direction then for each tile and then elaborates damage
                                     Vector2D targetCoord = target.AssociatedTile.Coord;
-                                    bool rangeCheck = (move.TargetingMode.MaxRange != int.MaxValue); // Whether we need to check range
-                                    int begX = rangeCheck ? (targetCoord.X - move.TargetingMode.MaxRange) : 0;
-                                    int endX = rangeCheck ? (targetCoord.X + move.TargetingMode.MaxRange) : _grid.GetLength(0);
-                                    int begY = rangeCheck ? (targetCoord.Y - move.TargetingMode.MaxRange) : 0;
-                                    int endY = rangeCheck ? (targetCoord.Y + move.TargetingMode.MaxRange) : _grid.GetLength(1);
-                                    for (int standingX = begX; standingX <= endX; standingX++) // Check tiles within max range
+                                    foreach (Vector2D standingTile in GetCoordsAroundMoveRange(move, targetCoord))
                                     {
-                                        for (int standingY = begY; standingY <= endY; standingY++)
+                                        if (CoordIsUsable(standingTile, casterTile)) // If caster is allowed to stand in this tile?
                                         {
-                                            Vector2D standingTile = (standingX, standingY);
-                                            if (CoordIsUsable(standingTile, casterTile)) // If caster is allowed to stand in this tile?
+                                            Direction dir = Vector2D.GetFacingDirection(target.AssociatedTile.Coord - standingTile); // This is where caster will be facing
+                                            foreach (Tile tile in RaycastLine(standingTile, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
                                             {
-                                                Direction dir = Vector2D.GetFacingDirection(target.AssociatedTile.Coord - standingTile); // This is where caster will be facing
-                                                foreach (Tile tile in RaycastLine(standingTile, target.AssociatedTile.Coord, rParams)) // See if caster can cast to target
+                                                if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one (dw as projs with AOE damage will use objects as targets too)
                                                 {
-                                                    if (tile.Occupier != null && tile.Occupier == target) // If raycast results in finding the desired target, then means this coord where standing is a good one
+                                                    double resultingDamage = GetMoveAreaEffectEstimation(tile.Coord, dir);
+                                                    if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
                                                     {
-                                                        double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, dir, standingTile);
-                                                        if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
-                                                        {
-                                                            result.Add(new TargetingContext(standingTile, dir, target), resultingDamage);
-                                                        }
+                                                        result.Add(new TargetingContext(standingTile, dir, target), resultingDamage);
                                                     }
-                                                    else // Otherwise there's no point in continuing the raycast as the projectile won't reach the target (maybe some other target, calculated elsewhere
-                                                    {
-                                                        break;
-                                                    }
+                                                }
+                                                else // Otherwise there's no point in continuing the raycast as the projectile won't reach the target (maybe some other target, calculated elsewhere
+                                                {
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                break;
+                            case TargetingLocation.RIPPLE_FROM_CASTER: // In this case a square within enemy area is valid, but also, adds them tiles as ripples instead of assuming target is hit (like some sort of raycast
+                                {
+                                    RaycastParams rParams = new RaycastParams()
+                                    {
+                                        minL = move.TargetingMode.MinRange,
+                                        maxL = move.TargetingMode.MaxRange, // Raycast has a limit range equal to max range
+                                        Limited = true // These effects are limited (wind)
+                                    };
+                                    // Finds location of target, calculates the relative direction then for each tile and then elaborates damage
+                                    Vector2D targetCoord = target.AssociatedTile.Coord;
+                                    foreach (Vector2D nextStandingTile in GetCoordsAroundMoveRange(move, targetCoord))
+                                    {
+                                        if (CoordIsUsable(nextStandingTile, casterTile) && (nextStandingTile - casterTile).LinfModule >= move.TargetingMode.MinRange) // If tile is valid and respects min distance, we move on
+                                        {
+                                            foreach (Tile tile in CircularRaycast(nextStandingTile, rParams))
+                                            {
+                                                Vector2D arrow = tile.Coord - nextStandingTile; // Check this tile and how much damage it'll recieve
+                                                Direction arrowDirection = Vector2D.GetFacingDirection(arrow);
+                                                // Each part of the wind will test the whole thing so it may get quite intensive but most of them tiles are empty and most winds won't have AOE I hope
+                                                double resultingDamage = GetMoveAreaEffectEstimation(tile.Coord, arrowDirection);
+                                                if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies or duds
+                                                {
+                                                    result.Add(new TargetingContext(nextStandingTile, arrowDirection, target), resultingDamage);
                                                 }
                                             }
                                         }

@@ -12,7 +12,7 @@ namespace GameSimulator
             Tile affectedTile = GetTileIfValid(tile);
             if (affectedTile != null) // If tile actually exists
             {
-                if (affectedTile.Occupier != null) // If the tile actually has something on it that may take damage...
+                if (affectedTile.Occupier != null && affectedTile.Occupier != caster) // If the tile actually has something on it that may take damage (a move can never damage the caster...
                 {
                     if (_ingameMonInstances.Contains(affectedTile.Occupier)) // And finally, if such instance is a mon that can actually receive damage
                     {
