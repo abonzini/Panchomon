@@ -25,7 +25,6 @@ White Monastery         - DarkFigFly    - Regice    (titan plate 5)
 Rub-a-Dub pond          - FaiNorWat     - Regigigas (titan plate 6)
 
 TODO:
-- Remove nonsolid occupiers. Occupiers are always solid and laser/wind mechanics can be done by tracking tiles and isntances without placing them
 - Add more moves into spreadsheet
 - Implement basic moves, those that operate on caster ref and have few additional effects (may add a couple tho)
 - Full randomize sims, battle A vs B (no fimmy) to test whether this fomat is ok

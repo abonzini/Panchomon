@@ -281,75 +281,136 @@ namespace PanchomonBackend
         /// </summary>
         public void FinaliseTournament(string directoryBase)
         {
-            // Ask for prizes
-            static (string, int) GetSplitStrCount(string str)
+            // Parse prize strings
+            static IEnumerable<(string, int)> GetSplitStrCount(string str)
             {
-                string[] split = str.Split("x");
-                if (split.Length == 1 || !int.TryParse(split[1], out int count)) count = 1;
-                return (split[0].Trim(), count);
+                string[] prizes = str.Split(',');
+                foreach (string prize in prizes)
+                {
+                    string[] split = prize.Split("x");
+                    if (split.Length == 1 || !int.TryParse(split[1], out int count)) count = 1;
+                    yield return (split[0].Trim(), count);
+                }
             }
-            (string, int) firstPrize = GetSplitStrCount(FirstPrizeStr);
-            string winner = "";
-            (string, int) secondPrize = GetSplitStrCount(SecondPrizeStr);
-            string runner = "";
-            (string, int) consolationPrize = GetSplitStrCount(ConsolationPrizeStr);
-            // Need to update the items and sheets for participants
-            // First, salary
+            List<(string, int)> firstPrizePool = [.. GetSplitStrCount(FirstPrizeStr)];
+            List<(string, int)> secondPrizePool = [.. GetSplitStrCount(SecondPrizeStr)];
+            List<(string, int)> consolationPrizePool = [.. GetSplitStrCount(ConsolationPrizeStr)];
+            // Actual prizes here
+            string firstPrizeMessage = "";
+            string secondPrizeMessage = "";
+            bool needToFillConsolationPrize = false;
+            string consolationPrizeMessage = "- Finally, as thanks for participating, ";
             for (int i = 0; i < _participants.Count; i++)
             {
                 TrainerEntity participant = _participants[i].AssociatedEntity;
+                bool isNpc = !GameplayElementsContainer.GlobalData.Trainers.ContainsKey(participant.Name);
                 // Prize calc
                 int place = GetParticipantPlace(i);
-                (string, int) prize;
+                List<(string, int)> prizes;
+                bool bespokePrize = false;
                 if (place == 1)
                 {
-                    prize = firstPrize;
-                    winner = participant.Name;
+                    prizes = firstPrizePool;
                 }
                 else if (place == 2)
                 {
-                    prize = secondPrize;
-                    runner = participant.Name;
+                    prizes = secondPrizePool;
                 }
                 else
                 {
-                    prize = consolationPrize;
-                }
-                if (!GameplayElementsContainer.GlobalData.Trainers.ContainsKey(participant.Name))
-                {
-                    continue; // No need to do the other bs if the trainer is an NPC...
+                    prizes = consolationPrizePool;
                 }
                 // Ok apply everything item wise
-                GameplayElementsContainer.ConsumeTrainersItems(participant, GameplayElementsContainer.DEFAULT_BATTLE_NMONS); // Consume all items for all mons first (may free some space in the bag after all)
-                bool prizeSuccesful = true;
-                if (prize.Item1 != "")
+                if (!isNpc)
                 {
-                    prizeSuccesful = GameplayElementsContainer.GlobalData.GivePrizeToTrainer(prize.Item1, participant, prize.Item2);
+                    GameplayElementsContainer.ConsumeTrainersItems(participant, GameplayElementsContainer.DEFAULT_BATTLE_NMONS); // Consume all items for all mons first (may free some space in the bag after all)
+                    GameplayElementsContainer.GlobalData.GivePrizeToTrainer($"1 IMP", participant, GameplayElementsContainer.TRAINER_SALARY);
+                    GameplayElementsContainer.ConsumeTrainersJewelry(participant); // Needs to be done after due to amulet coin
                 }
-                GameplayElementsContainer.GlobalData.GivePrizeToTrainer($"1 IMP", participant, GameplayElementsContainer.TRAINER_SALARY);
-                GameplayElementsContainer.ConsumeTrainersJewelry(participant); // Needs to be done after due to amulet coin
-                string warningString = GameplayElementsContainer.GetTrainerInventoryWarning(participant);
-                if (warningString != "")
+                List<string> discardedPrizes = [];
+                List<string> actualPrizes = [];
+                foreach ((string prizeName, int prizeCount) in prizes)
                 {
-                    if (!prizeSuccesful)
+                    string verifiedPrizeName = prizeName;
+                    ItemType prizeType = GameplayElementsContainer.GlobalData.GetItemType(verifiedPrizeName);
+                    if (prizeType == ItemType.UNKNOWN) // If the item name is not recognised, need to ask for clarification
                     {
-                        warningString += $" In this instance, your {prize.Item1} reward has been discarded.";
+                        Console.WriteLine($"Prize {verifiedPrizeName} for {participant} is unclear, please write exactly what it is");
+                        verifiedPrizeName = Console.ReadLine();
+                        prizeType = GameplayElementsContainer.GlobalData.GetItemType(verifiedPrizeName); // Check again
+                        bespokePrize = true; // Regardless of what it ends up being, this means it's bespoke
                     }
-                    _tournamentMessage.PostEventText.AppendLine($"- <@{participant.DiscordId}>: ||{warningString}||");
+                    string receivedPrize = "";
+                    if (prizeType == ItemType.UNKNOWN) // If still unknown, will post the message as is
+                    {
+                        receivedPrize = verifiedPrizeName; // This will need to be dealt manually
+                    }
+                    else // Otherwise it can be assigned automatically
+                    {
+                        receivedPrize = GameplayElementsContainer.GlobalData.GivePrizeToTrainer(verifiedPrizeName, participant, prizeCount);
+                    }
+                    if (receivedPrize == "")
+                    {
+                        discardedPrizes.Add(verifiedPrizeName);
+                    }
+                    else
+                    {
+                        actualPrizes.Add(receivedPrize); // This contains the cound already I believe
+                    }
+                    if (actualPrizes.Count <= 0) // If a player didn't receive prizes, then add a short message to this
+                    {
+                        actualPrizes = ["Nothing (Read Below)"];
+                    }
                 }
-                participant.SaveTrainerCsv(directoryBase);
+                // Actual prizes space here. Finally, write the corresponding message
+                string prizesPart = string.Join(", ", actualPrizes);
+                prizesPart = bespokePrize ? $"||{prizesPart}||" : prizesPart;
+                if (place == 1)
+                {
+                    firstPrizeMessage = $"- Congrats to the winner, ||{participant.Name}||, who has won {prizesPart}!";
+                }
+                else if (place == 2)
+                {
+                    secondPrizeMessage = $"- Congratulations also to the runner-up, ||{participant.Name}||, who has won {prizesPart}";
+                }
+                else if (bespokePrize) // Bespoke consolation prize area
+                {
+                    consolationPrizeMessage += $"  - ||{participant.Name}|| has won {prizesPart}";
+                }
+                else
+                {
+                    // General consolation prize will be filled afterwards
+                    needToFillConsolationPrize = true;
+                }
+                // Finally, warn each person individually
+                if (!isNpc)
+                {
+                    string warningString = GameplayElementsContainer.GetTrainerInventoryWarning(participant);
+                    if (warningString != "")
+                    {
+                        if (discardedPrizes.Count > 0)
+                        {
+                            warningString += $" In this instance, your {string.Join(",", discardedPrizes)} {(discardedPrizes.Count > 0 ? "rewards have" : "reward has")} been discarded.";
+                        }
+                        _tournamentMessage.PostEventText.AppendLine($"- <@{participant.DiscordId}>: ||{warningString}||");
+                    }
+                    participant.SaveTrainerCsv(directoryBase);
+                }
             }
-            // Finally, the tournament string needs to be assembled with the remaining stuff
+            // Finally, the tournament string needs to be assembled with the remaining stuff (conso prize)
+            if (needToFillConsolationPrize)
+            {
+                string consolationString = string.Join(", ", consolationPrizePool.Select(p => $"{p.Item1} {(p.Item2 > 1 ? $" x{p.Item2}" : "")}"));
+                consolationPrizeMessage = $"have received {consolationString} as a consolation prize";
+            }
+            // Assemble...
             _tournamentMessage.EventText.Clear();
             _tournamentMessage.EventText.AppendLine("<Text indicating who organised the tournament and which week>");
             _tournamentMessage.EventText.AppendLine($"A total of {ParticipantSeedAndMonSeed.Count} trainers participated on this event.");
             _tournamentMessage.EventText.AppendLine();
-            string prizeString = firstPrize.Item1 + ((firstPrize.Item2 > 1) ? $" x{firstPrize.Item2}" : "");
-            _tournamentMessage.EventText.AppendLine($"- Congrats to the winner, ||{winner}||, who has won {prizeString}!");
-            prizeString = secondPrize.Item1 + ((secondPrize.Item2 > 1) ? $" x{secondPrize.Item2}" : "");
-            _tournamentMessage.EventText.AppendLine($"- Congratulations also to the runner-up, ||{runner}||, who has won {prizeString}");
-            prizeString = consolationPrize.Item1 + ((consolationPrize.Item2 > 1) ? $" x{consolationPrize.Item2}" : "");
-            _tournamentMessage.EventText.AppendLine($"- All other players have received {prizeString} as a thanks for participating");
+            _tournamentMessage.EventText.AppendLine(firstPrizeMessage);
+            _tournamentMessage.EventText.AppendLine(secondPrizeMessage);
+            _tournamentMessage.EventText.AppendLine(consolationPrizeMessage);
             string filePath = Path.Combine(directoryBase, "TOURNAMENT.txt");
             _tournamentMessage.SaveToFile(filePath);
         }

@@ -867,8 +867,11 @@ namespace PanchomonBackend
                         if (count < 0) count = 0; // Can't remove items!
                     }
                     int totalCount = (int)Math.Round(count);
-                    GameplayElementsContainer.GlobalData.GivePrizeToTrainer(item, _context.TrainerInstance.AssociatedEntity, totalCount);
-                    GeneralUtilities.AddtemToCountDictionary(_context.Prizes.ItemPrizes, item, totalCount); // Add also to log message
+                    string couldGivePrize = GameplayElementsContainer.GlobalData.GivePrizeToTrainer(item, _context.TrainerInstance.AssociatedEntity, totalCount);
+                    if (couldGivePrize != "")
+                    {
+                        GeneralUtilities.AddtemToCountDictionary(_context.Prizes.ItemPrizes, item, totalCount); // Add also to log message
+                    }
                 }
                 // If sandwich for item drop was used, then I roll it
                 if (rolledItems)
