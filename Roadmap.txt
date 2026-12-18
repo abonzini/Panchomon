@@ -133,6 +133,5 @@ TODO:
         - Assurance
         - Baddy bad
         - Dragon Cheer
-        - Night Daze
         - Nihil Light
         - Torment
