@@ -24,6 +24,8 @@ namespace Gameplay.GameplayElements
         STRAIGHT_LINE, // Move targets a line projected from a start tile relative in orientation to front of caster
         RANGED_LINE, // Move targets a line but which is free to move within a range and not limited to the 8 cardinal directions
         RIPPLE_FROM_CASTER, // Ripples from caster in a "circular" flood fill of sorts in different radius values
+        DOUBLE_LINE, // Like a line, but shot by caster in 2 parallel lines instead
+        TRIPLE_LINE, // Like a line, but shot by caster in 3 parallel lines instead
     }
     /// <summary>
     /// Defines how a move is targeted, the amount of estimated bp when this mode is used

@@ -240,26 +240,52 @@ namespace GameSimulator
                                 }
                                 break;
                             case TargetingLocation.STRAIGHT_LINE: // For this one, it's a raycast forward, every line is valid with a opposite direction
+                            case TargetingLocation.DOUBLE_LINE:
+                            case TargetingLocation.TRIPLE_LINE:
                                 {
+                                    Vector2D targetTile = target.AssociatedTile.Coord;
+                                    Vector2D latDelta = Vector2D.GetLatDelta(direction);
+                                    List<List<Vector2D>> targetTileSets = move.TargetingMode.Mode switch // The sets of damage depending each variation of the location of the beams (?!?!)
+                                    {
+                                        TargetingLocation.STRAIGHT_LINE => [[targetTile]],
+                                        TargetingLocation.DOUBLE_LINE => [[targetTile, targetTile + 2 * latDelta], [targetTile, targetTile - 2 * latDelta]],
+                                        TargetingLocation.TRIPLE_LINE => [[targetTile, targetTile + latDelta, targetTile - latDelta], [targetTile, targetTile + latDelta, targetTile + 2 * latDelta], [targetTile, targetTile - latDelta, targetTile - 2 * latDelta]],
+                                        _ => throw new Exception("Unreachable")
+                                    };
                                     RaycastParams rParams = new RaycastParams()
                                     {
                                         minL = move.TargetingMode.MinRange,
                                         maxL = move.TargetingMode.MaxRange // Raycast has a limit range equal to max range
                                     };
-                                    foreach (Tile tile in RaycastDirection(target.AssociatedTile.Coord, direction, rParams)) // Begin the most basic generic raycast forward
+                                    foreach (Tile tile in RaycastDirection(targetTile, direction, rParams)) // Begin the most basic generic raycast forward
                                     {
-                                        Vector2D standingTile = tile.Coord;
-                                        if (CoordIsUsable(standingTile, casterTile)) // If coord valid move on
+                                        bool lineInterrupted = (tile.Occupier != null); // Meaning there's an obstacle in pathing, and this will be the last tile to check for this raycast
+                                        List<Vector2D> standingTiles = move.TargetingMode.Mode switch // Which tiles associated with this beam are OK
                                         {
-                                            // Move CAN be casted here and will hit opp with such direction
-                                            Direction targetingDir = Vector2D.GetOppositeDirection(direction);
-                                            double resultingDamage = GetMoveAreaEffectEstimation(target.AssociatedTile.Coord, targetingDir);
-                                            if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                            TargetingLocation.STRAIGHT_LINE => [tile.Coord],
+                                            TargetingLocation.DOUBLE_LINE => [tile.Coord + latDelta, tile.Coord - latDelta],
+                                            TargetingLocation.TRIPLE_LINE => [tile.Coord, tile.Coord + latDelta, tile.Coord - latDelta],
+                                            _ => throw new Exception("Unreachable")
+                                        };
+                                        for (int tileIdx = 0; tileIdx < standingTiles.Count; tileIdx++)
+                                        {
+                                            Vector2D standingTile = standingTiles[tileIdx];
+                                            if (CoordIsUsable(standingTile, casterTile)) // If coord valid move on
                                             {
-                                                result.Add(new TargetingContext(standingTile, targetingDir, target), resultingDamage);
+                                                // Move CAN be casted here and will hit opp with such direction
+                                                Direction targetingDir = Vector2D.GetOppositeDirection(direction);
+                                                double resultingDamage = 0;
+                                                foreach (Vector2D damagedTile in targetTileSets[tileIdx])
+                                                {
+                                                    resultingDamage += GetMoveAreaEffectEstimation(damagedTile, targetingDir);
+                                                }
+                                                if (resultingDamage >= 0) // Add only positive outcomes, no point in planning to hit allies
+                                                {
+                                                    result.Add(new TargetingContext(standingTile, targetingDir, target), resultingDamage);
+                                                }
                                             }
                                         }
-                                        else // Otherwise there's no point in continuing the raycast as we won't go through these things anyway
+                                        if (lineInterrupted) // Afterwards all beams will collide on this tile (or reached the caster) so there's no point in continuing
                                         {
                                             break;
                                         }

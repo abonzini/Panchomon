@@ -102,3 +102,37 @@ TODO:
     - RendererState will be a common instance when generating something to render, choose base path and file name, current frame (and fps? I.e. all relevant info and resolutions)
     - IndividualRenderers which all inherit. They have an internal state and are given actions, either action one by one, or a queue of actions, maybe will be each renderer it's own thing
     - A tourn or expl then starts doing bracket/maze and updating, until battle begins, then transition out and start with a battle renderer, one that takes queue
+
+- Later developments if succesful:
+    - Protect style attacks (protect, detect, all signature protects)
+        - Silk trap
+        - Protect
+    - Barrier style attacks, dealing with interfaces between tiles
+    - Terrain moves dealing with chunks of tiles
+    - Counter type attacks dealing with prep and counter, same for trap moves
+        - Comeuppance
+        - Payback
+    - Moves that fuck with priority queue
+        - False Surrender
+        - Powder
+        - Pursuit
+        - Snatch
+        - Sucker Punch
+    - Item manipulating moves, like thief, knock off, and stuff that may deal with ground items
+        - Embargo
+        - Fling
+        - Knock Off
+        - Switcheroo
+        - Thief
+    - Movement based besides the ones implemented
+        - Parting Shot
+        - Uturn
+    - Self KO moves
+        - Memento
+    - Bag of random shit if needed
+        - Assurance
+        - Baddy bad
+        - Dragon Cheer
+        - Night Daze
+        - Nihil Light
+        - Torment

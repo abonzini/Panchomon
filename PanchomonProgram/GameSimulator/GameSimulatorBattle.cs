@@ -401,15 +401,19 @@ namespace GameSimulator
                     break;
                 case InstanceState.KNOCKBACK:
                     instance.Sm.StateCounter -= updateDelta;
-                    if (instance.Sm.StateCounter <= 0) // Time to do knockback step
+                    if (instance.Sm.StateCounter <= 0) // Time to step and advance KB state
                     {
-                        GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         bool step = PerformStep(instance);
                         instance.Sm.StateCounter = KNOCKBACK_SPEED; // Prepare for next one
+                        // This is done in this order so that a KB of 1 insta advances, waits KNOCKBACK_SPEED, and then checks if ended afterwards (i.e. a mini flinch always and not paused after hit to start moving which looks weird)
                         if (!step || !instance.Sm.AuxVariables.TryGetValue(SmVariable.MOVEMENT_STATE_REMAINING_TILES, out int remainingKb) || remainingKb == 0) // Restore if reached end or for some reason there's no more kb
                         {
                             // Restoration like when flinching
                             RecoverFromInterruptedState(instance);
+                        }
+                        else
+                        {
+                            GeneralUtilities.AddtemToCountDictionary(instance.Sm.AuxVariables, SmVariable.MOVEMENT_STATE_REMAINING_TILES, -1); // Remove one tile of the kb tiles
                         }
                     }
                     break;
