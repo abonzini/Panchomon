@@ -1,4 +1,5 @@
-﻿using Gameplay.GameplayElements;
+﻿using Gameplay.GameEngine;
+using Gameplay.GameplayElements;
 using Utilities;
 
 namespace Gameplay.GameplayElementsContainer
@@ -72,7 +73,26 @@ namespace Gameplay.GameplayElementsContainer
         /// <param name="tryEnforceMoves">Moves that will try to enforce into the mon unless there's absolutely better option, in that order exactly</param>
         public static void RollPokemonMoves(PokemonEntity mon, Random rng, Move[] tryEnforceMoves = null)
         {
+            double monHighestStat = Math.Max(mon.Species.Stats[(int)MonStat.ATK], mon.Species.Stats[(int)MonStat.SPATK]); // Get whichever is the highest atk
             tryEnforceMoves ??= [null, null, null]; // No enforced moves
+            mon.Moves = [null, null, null]; // Clear the mon's move list
+            double GetMoveChooseWeight(PokemonEntity mon, Move move)
+            {
+                double moveScore = 1; // By default all good
+                // Gets a weight, nothing fancy just penalizes moves of weaker attacking stat and forbids boosting moves that are not useful at all (even if this reduces likelyness of self boosting somewhat)
+                if (move.Category != MoveCategory.STATUS && move.EffectType == EffectType.DAMAGE_FORMULA)
+                {
+                    double moveStat = (move.Category == MoveCategory.PHYSICAL) ? mon.Species.Stats[(int)MonStat.ATK] : mon.Species.Stats[(int)MonStat.SPATK];
+                    moveScore *= moveStat / monHighestStat;
+                }
+                if (move.SelfBoostOffStat != null) // A self boosting move e.g. swords dance, need to only allow these if useful...
+                {
+                    // Logic is, if moves self boost is ATK/SPATK but then I have no damage-formula based attack that uses, this boosting move is useless
+                    if (move.SelfBoostOffStat == MonStat.ATK && !mon.Moves.Any(m => m != null && m.Category == MoveCategory.PHYSICAL && m.EffectType == EffectType.DAMAGE_FORMULA)) moveScore *= 0;
+                    if (move.SelfBoostOffStat == MonStat.SPATK && !mon.Moves.Any(m => m != null && m.Category == MoveCategory.SPECIAL && m.EffectType == EffectType.DAMAGE_FORMULA)) moveScore *= 0;
+                }
+                return moveScore;
+            }
             List<Move> availableMoves = [.. mon.Species.Moveset];
             // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
             List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
@@ -86,7 +106,9 @@ namespace Gameplay.GameplayElementsContainer
             {
                 filteredMoves = [tryEnforceMoves[0]];
             }
-            mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng); // Pick one
+            // Finally, roll move 1
+            filteredMoves = [.. filteredMoves.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort moves by weight
+            mon.Moves[0] = filteredMoves[0];
             availableMoves.Remove(mon.Moves[0]); // Remove from list, to reroll other moves
             // Reroll rest of moves
             for (int i = 1; i < mon.Moves.Length; i++)
@@ -96,11 +118,12 @@ namespace Gameplay.GameplayElementsContainer
                 {
                     nextMoveSet = [.. nextMoveSet.Where(m => m.SpeciesLearned == 1)];
                 }
-                if (tryEnforceMoves[i] != null && nextMoveSet.Contains(nextMoveSet[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
+                if (tryEnforceMoves[i] != null && nextMoveSet.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
                 {
                     nextMoveSet = [tryEnforceMoves[i]];
                 }
-                mon.Moves[i] = GeneralUtilities.GetRandomPick(availableMoves, rng);
+                nextMoveSet = [.. nextMoveSet.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort by utility
+                mon.Moves[i] = nextMoveSet[0];
                 availableMoves.Remove(mon.Moves[i]); // Remove from list, to reroll other moves
             }
         }

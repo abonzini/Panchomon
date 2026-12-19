@@ -384,8 +384,8 @@
             "EncounterFailureString": "Yikes! Better be careful.",
             "Params": [
                 "Paralysis",
-                1,
-                1
+                4,
+                6
             ]
         },
         {
@@ -547,8 +547,7 @@
                     "Type": "FAMILY",
                     "EquipType": "NONE",
                     "MaxSimultaneousMons": 2,
-                    "Number": 2,
-                    "Catchable": false
+                    "Number": 2
                 }
             ],
             "PrizeType": "NONE"
@@ -556,7 +555,7 @@
         {
             "Type": "BATTLE_AND_PRIZE",
             "Category": "SCRIPTED",
-            "PreEncounterString": "You have arrived to a huge room. An enormous $1 is in the middle, suffering. It seems the great energies of this place have overloaded it and it's out of control.",
+            "PreEncounterString": "You have arrived to a huge room. A $1 is in the middle, suffering. It seems the great energies of this place have overloaded it and it's out of control.",
             "EncounterSuccessString": "$1 releases all of it's energy and recovers. It's extremely thankful.",
             "EncounterFailureString": "The energies that $1 absorbed are too much. It's terrible to leave this creature suffering, but there's nothing else you can do...",
             "Note": "Won't support giant mons. This mon is just 'supercharged' and suffering",
@@ -593,7 +592,7 @@
             "Type": "BATTLE_AND_PRIZE",
             "Category": "SCRIPTED",
             "PreEncounterString": "You have crossed eyes with an angry $1. Apparently it's the boss of this floor, and you're in their territory!",
-            "EncounterSuccessString": "$1 runs away scared, it seems you're the Power Plant Boss now.",
+            "EncounterSuccessString": "You have defeated $1. It's goons run away, scared. It seems you're the Power Plant Boss now.",
             "EncounterFailureString": "Now you see why $1 is the boss around these parts. Better leave before you make it angrier...",
             "Note": "Monster house inspired, there's a big boss from next floor with buddies from first floor, and the buddies keep coming",
             "Enemies": [
@@ -626,8 +625,8 @@
                     ],
                     "Type": "CURRENT_FLOOR",
                     "EquipType": "COMMON_ITEM_POOL",
-                    "Number": 20,
-                    "MaxSimultaneousMons": 2,
+                    "Number": 4,
+                    "MaxSimultaneousMons": 4,
                     "EquipChance": 0.3,
                     "Catchable": false
                 }

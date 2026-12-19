@@ -90,8 +90,10 @@ namespace Gameplay.GameplayElements
         public int EffectPower = 0; // I.e. BP or anything that helps to calculate the damage
         public EffectType EffectType = EffectType.DAMAGE_FORMULA;
         public MoveTargetingMode TargetingMode; // A null list means move doesn't target nor seeks target (e.g. target self)
-        public double FlinchOnHitDuration = 1; // How much time of the base flinch time this move will apply to targets hit (0 if move doesn't flinch)
+        public double OnHitFlinchKbDuration = 1; // How much time of the base flinch time this move will apply to targets hit (0 if move doesn't flinch)
+        public MonStat? SelfBoostOffStat = null; // If move has a self boost stat, meaning it boosts atk or spatk, this var holds which
         // Hooks
+        #region CAST HOOK
         /// <summary>
         /// Requests the move to be used/casted
         /// </summary>
@@ -116,6 +118,26 @@ namespace Gameplay.GameplayElements
                 gameSim.RequestMoveDamageAtTile(tile, move, caster, bpMod, kbDir);
             }
         }
+        #endregion
+        #region GET STATS FOR DAMAGE HOOKS
+        // The basic ones just returns according to
+        public MonStat GetAttackingStat()
+        {
+            return _getAttackingStatHook(this);
+        }
+        Func<Move, MonStat> _getAttackingStatHook { get; set; } = delegate (Move move)
+        {
+            return (move.Category == MoveCategory.PHYSICAL) ? MonStat.ATK : MonStat.SPATK;
+        };
+        public MonStat GetDefendingStat()
+        {
+            return _getDefendingStatHook(this);
+        }
+        Func<Move, MonStat> _getDefendingStatHook { get; set; } = delegate (Move move)
+        {
+            return (move.Category == MoveCategory.PHYSICAL) ? MonStat.DEF : MonStat.SPDEF;
+        };
+        #endregion
         // Aux Methods
         public override string GetDescription()
         {

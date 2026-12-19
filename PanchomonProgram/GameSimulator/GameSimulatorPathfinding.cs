@@ -99,10 +99,10 @@ namespace GameSimulator
                 foreach (Vector2D potentialTile in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()).Where(c => CoordIsUsable(c, casterTile)))
                 {
                     // Hack: GetSpeedMultiplier is used directly because coord is not null (coordisusable)
-                    double improvement = GetMvtSpeedMultiplier(GetTileIfValid(potentialTile).Surface.GetSpeedMultiplier(caster));
-                    if (improvement > 1)
+                    double tileBasedSpeedImprovement = GetMvtSpeedMultiplier(GetTileStatMultiplier(caster, GetTileIfValid(potentialTile), MonStat.SPEED));
+                    if (tileBasedSpeedImprovement > 1)
                     {
-                        result[new TargetingContext(potentialTile, Direction.NONE, null)] = improvement;
+                        result[new TargetingContext(potentialTile, Direction.NONE, null)] = tileBasedSpeedImprovement;
                     }
                 }
                 if (result.Count <= 0) // If no tiles presented an improvement for charging, then the mon will just stay in place
@@ -374,9 +374,9 @@ namespace GameSimulator
             // Things about the mon attempting to move
             Vector2D startCoord = mon.AssociatedTile.Coord;
             Direction facingDir = mon.Sm.Facing; // Where the mon is facing, prioritize this by a little bit to avoid zigzag stuff
-            double baseStepCost = GetMonMvtSpeed(mon); // Mov speed in tile/s. Won't use multipliers because these'll be surface dependent
+            double baseStepCost = GetMonMvtSpeed(mon, false); // Mov speed in tile/s. Won't use tile-based multipliers because these'll be surface dependent
             baseStepCost = 1 / baseStepCost; // tilecost will be altered if the mon can move faster in some terrains but notyet
-            double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / GetMonMoveChargeSpeed(mon) : 0; // How much more time this mon has to go to charge their moves
+            double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / GetMonMoveChargeSpeed(mon, false) : 0; // How much more time this mon has to go to charge their moves
             double remainingTimeOut = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity; // How much time I have before I can't use the move at all
             if (remainingTimeOut > baseStepCost && remainingMoveChargeTime < baseStepCost) remainingMoveChargeTime = baseStepCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing to make it competitive w.r.t at least one adj tile
             // Dijkstra and actual search and determining winner
@@ -424,8 +424,7 @@ namespace GameSimulator
                             candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
                         }
                         // Add the multiplier of the tile. To see if tile makes the unit move slower due to a speed reduction
-                        double speedMuliplier = GetTileIfValid(adjCoord).Surface.GetSpeedMultiplier(mon); // Add speed mults from this tile, will be transformed into mvt speed gains. Tile is guaranteed valid at this point too
-                        candidateCost /= GetMvtSpeedMultiplier(speedMuliplier);
+                        candidateCost /= GetMvtSpeedMultiplier(GetTileStatMultiplier(mon, GetTileIfValid(adjCoord), MonStat.SPEED)); // Add speed mults from this tile, will be transformed into mvt speed gains. Tile is guaranteed valid at this point too
                         // Ok time to add the new tile into the fray
                         double newCost = nextCost + candidateCost;
                         tileCosts[adjCoord] = newCost;

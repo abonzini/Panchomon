@@ -10,16 +10,19 @@ namespace Gameplay.GameEngine
         public bool HindersMovement = false; // Defines whether this surface impedes or is harmful to _some_ mons, in order to be treated as a wall
         public ConsoleColor DebugColor = ConsoleColor.White;
         // Hooks
+        #region STAT MOD HOOKS
         /// <summary>
-        /// Returns the speed multiplier of a mon standing on this tile
+        /// Returns the stat multiplier of a mon that would stand on this tile
         /// </summary>
         /// <param name="mon">Mon standing on this tile</param>
-        /// <returns>The speed multiplier</returns>
-        public double GetSpeedMultiplier(PokemonInstance mon)
+        /// <param name="stat">Stat mult to fetch</param>
+        /// <returns>The stat multiplier</returns>
+        public double GetStatMultiplier(PokemonInstance mon, MonStat stat)
         {
-            return _speedMultHook(this, mon);
+            return _statMultHook(this, mon, stat);
         }
-        Func<Surface, PokemonInstance, double> _speedMultHook { get; set; } = delegate (Surface surf, PokemonInstance mon) { return 1; }; // Implementation for a surf to get the speed multiplier
+        Func<Surface, PokemonInstance, MonStat, double> _statMultHook { get; set; } = delegate (Surface surf, PokemonInstance mon, MonStat stat) { return 1; }; // Implementation for a surf to get the speed multiplier
+        #endregion
         /// <summary>
         /// Get all so they can be fetched by name
         /// </summary>
@@ -54,19 +57,22 @@ namespace Gameplay.GameEngine
                 _description = "Standard water tile.",
                 HindersMovement = true,
                 DebugColor = ConsoleColor.Cyan,
-                _speedMultHook = delegate (Surface item, PokemonInstance mon) // Water tiles reduce speed by 50% if grounded mon standing on it
+                _statMultHook = delegate (Surface item, PokemonInstance mon, MonStat stat) // Water tiles reduce speed by 50% if grounded mon standing on it
                 {
                     double result = 1; // By default doesn't affect
-                    if (mon.IsGrounded())
+                    if (stat == MonStat.SPEED)
                     {
-                        PokemonSpecies monSpecies = mon.GetRealSpecies();
-                        if (monSpecies.Types.Contains(PokemonType.WATER) || monSpecies.Types.Contains(PokemonType.GRASS) || monSpecies.Types.Contains(PokemonType.ICE))
+                        if (mon.IsGrounded())
                         {
-                            result = 1; // No change
-                        }
-                        else
-                        {
-                            result = 0.5; // Halves speed otherwise
+                            PokemonSpecies monSpecies = mon.GetRealSpecies();
+                            if (monSpecies.Types.Contains(PokemonType.WATER) || monSpecies.Types.Contains(PokemonType.GRASS) || monSpecies.Types.Contains(PokemonType.ICE))
+                            {
+                                result = 1; // No change
+                            }
+                            else
+                            {
+                                result = 0.5; // Halves speed otherwise
+                            }
                         }
                     }
                     return result;

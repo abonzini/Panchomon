@@ -10,6 +10,7 @@
         const double MIN_MOVE_CHARGE_SPEED = 0.1; // So that bar charge is 0.1 + speed/500 bars per sec
         const double MOVE_CHARGE_CONSTANT = 500;
         const double EXTRA_MON_WEIGHT = 40; // Each mon will have extra weight when dealing with movement calcs
+        const double HP_SCALING = 2; // For balance reasons an making games a bit more interesting (from ~2HKO into ~4HKO so all moves are used) HP after damage formula is "scaled". Also nerfs % damage and poison, etc
         // Damage formula
         const double MOVE_IMMUNITY_DAMAGE_TAKEN = 0.1;
         // Estimation & Pathfinding

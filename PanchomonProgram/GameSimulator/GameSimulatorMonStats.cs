@@ -19,14 +19,15 @@ namespace GameSimulator
         /// </summary>
         /// <param name="mon">Which mon</param>
         /// <param name="which">Which Stat</param>
+        /// <param name="includeTileMults">Whether to also check the tile-based multipliers (which are used in battle but not in pathplanning)</param>
         /// <returns>The mon's stat</returns>
-        double GetMonStat(PokemonInstance mon, MonStat which)
+        double GetMonStat(PokemonInstance mon, MonStat which, bool includeTileMults)
         {
             int idx = GetStatIndex(which);
             PokemonSpecies speciesToCheck = mon.GetRealSpecies();
             double baseStat = speciesToCheck.Stats[idx];
             double statMult = mon.StatMult[idx];
-            // Todo other potential mults here due to status etc
+            statMult *= GetStatMultiplier(mon, which, includeTileMults);
             double result = which switch
             {
                 MonStat.HP => 2 * baseStat + 110, // This is so stupid
@@ -49,14 +50,47 @@ namespace GameSimulator
             return mon.GetRealSpecies().Weight;
         }
         /// <summary>
+        /// Get all mon's stats multipliers for a stat
+        /// </summary>
+        /// <param name="mon">Which mon</param>
+        /// <param name="stat">Which stat</param>
+        /// <param name="includeTileMults">Whether to also check the tile-based multipliers (which are used in battle but not in pathplanning)</param>
+        /// <returns>All the stat multipliers to apply to a stat</returns>
+        double GetStatMultiplier(PokemonInstance mon, MonStat stat, bool includeTileMults)
+        {
+            double multiplier = 1;
+            // Add all the stat multipliers caused by status
+            foreach (StatusCondition status in mon.StatusConditions.Keys)
+            {
+                multiplier *= status.GetStatMultiplier(stat);
+            }
+            // Add tile-based ones where mon is currently standing (if req!)
+            if (includeTileMults && mon.AssociatedTile != null)
+            {
+                multiplier *= GetTileStatMultiplier(mon, mon.AssociatedTile, stat);
+            }
+            return multiplier;
+        }
+        /// <summary>
+        /// Returns the mult for a stat for a mon considering the mon was standing on a tile
+        /// </summary>
+        /// <param name="mon">Which mon</param>
+        /// <param name="tile">Tile to check</param>
+        /// <param name="stat">Stat to check</param>
+        /// <returns>The stat multiplier for that tile</returns>
+        double GetTileStatMultiplier(PokemonInstance mon, Tile tile, MonStat stat)
+        {
+            return tile.Surface.GetStatMultiplier(mon, stat);
+        }
+        /// <summary>
         /// Gets the mon mvt speed in tile/s
         /// </summary>
         /// <param name="mon">Which mon</param>
-        /// <param name="speedMultipliers">Speed multipliers applied to this mon (default 1)</param>
+        /// <param name="includeTileMults">Whether to also check the tile-based multipliers (which are used in battle but not in pathplanning)</param>
         /// <returns>Mvt Speed</returns>
-        double GetMonMvtSpeed(PokemonInstance mon, double speedMultipliers = 1)
+        double GetMonMvtSpeed(PokemonInstance mon, bool includeTileMults)
         {
-            return Math.Sqrt(speedMultipliers * GetMonStat(mon, MonStat.SPEED) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
+            return Math.Sqrt(GetMonStat(mon, MonStat.SPEED, includeTileMults) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
         }
         /// <summary>
         /// Since Mvt speed is not proportional to speed, need to obtain the multiplier that makes the speed boost resonable w.r.t mvt speed
@@ -71,11 +105,11 @@ namespace GameSimulator
         /// Returns the move charging speed in bars/s
         /// </summary>
         /// <param name="mon">Which mon</param>
-        /// <param name="speedMultipliers">Speed multipliers applied to this mon (default 1)</param>
+        /// <param name="includeTileMults">Whether to also check the tile-based multipliers (which are used in battle but not in pathplanning)</param>
         /// <returns>Charge speed</returns>
-        double GetMonMoveChargeSpeed(PokemonInstance mon, double speedMultipliers = 1)
+        double GetMonMoveChargeSpeed(PokemonInstance mon, bool includeTileMults)
         {
-            return (speedMultipliers * GetMonStat(mon, MonStat.SPEED) / MOVE_CHARGE_CONSTANT) + MIN_MOVE_CHARGE_SPEED;
+            return (GetMonStat(mon, MonStat.SPEED, includeTileMults) / MOVE_CHARGE_CONSTANT) + MIN_MOVE_CHARGE_SPEED;
         }
     }
 }

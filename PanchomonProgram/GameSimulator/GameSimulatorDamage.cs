@@ -14,11 +14,11 @@ namespace GameSimulator
         /// <param name="receiver">Who receives it</param>
         /// <param name="bpMod">Any BP mods applied to the basic BP that will otherwise be used</param>
         /// <returns>The damage in HitPoints done to the receiving mon</returns>
-        double ApplyDamageFormula(Move moveUsed, PokemonInstance caster, PokemonInstance receiver, double bpMod)
+        double DamageFormula(Move moveUsed, PokemonInstance caster, PokemonInstance receiver, double bpMod)
         {
             double absoluteDamage = 0; // Absolute damage in Hit Points
             double typeModifier = 1;
-            double receiverHp = GetMonStat(receiver, MonStat.HP);
+            double receiverHp = GetMonStat(receiver, MonStat.HP, true);
             foreach (PokemonType type in receiver.GetRealSpecies().Types) // How much extra (or less) damage the mon gets due to move type. Here because immunities also happen
             {
                 typeModifier *= GameplayElementsContainer.GlobalData.DefensiveTypeChart[type][moveUsed.Type];
@@ -30,18 +30,8 @@ namespace GameSimulator
                     if (typeModifier < MOVE_IMMUNITY_DAMAGE_TAKEN) typeModifier = MOVE_IMMUNITY_DAMAGE_TAKEN; // Avoid infinite battles by always taking damage no matter how small
                     absoluteDamage = moveUsed.EffectPower * bpMod;
                     absoluteDamage *= typeModifier;
-                    absoluteDamage *= moveUsed.Category switch // Calculate attacker stat
-                    {
-                        MoveCategory.PHYSICAL => GetMonStat(caster, MonStat.ATK),
-                        MoveCategory.SPECIAL => GetMonStat(caster, MonStat.SPATK),
-                        _ => throw new Exception("Status move in damage formula?!"),
-                    };
-                    absoluteDamage /= moveUsed.Category switch // Calculate defender stat
-                    {
-                        MoveCategory.PHYSICAL => GetMonStat(receiver, MonStat.DEF),
-                        MoveCategory.SPECIAL => GetMonStat(receiver, MonStat.SPDEF),
-                        _ => throw new Exception("Status move in damage formula?!"),
-                    };
+                    absoluteDamage *= GetMonStat(caster, moveUsed.GetAttackingStat(), true); // Multiply by caster's damaging stat (declared by the move)
+                    absoluteDamage /= GetMonStat(receiver, moveUsed.GetDefendingStat(), true); // Same for defending stat
                     if (caster.GetRealSpecies().Types.Contains(moveUsed.Type)) // Stab
                     {
                         absoluteDamage *= 1.5;
@@ -62,6 +52,12 @@ namespace GameSimulator
             }
             // At this point, we know the HP of the receiver to be subtracted, so we just return the proportional based on hp%
             return absoluteDamage;
+        }
+        bool ApplyDamage(PokemonInstance receiver, double damage)
+        {
+            double monHp = GetMonStat(receiver, MonStat.HP, true);
+            receiver.HpPercent -= damage / (HP_SCALING * monHp);
+            return receiver.HpPercent <= 0;
         }
     }
 }

@@ -147,6 +147,12 @@ namespace GameSimulator
                 // Then create a state machine for the mon and add into db
                 _ingameMonInstances.Add(mon);
                 mon.Sm = new InstanceStateMachine();
+                // Status condition cleanup, remove all expired or ones that shouldn't persist between fights
+                foreach (StatusCondition status in mon.StatusConditions.Where(kvp => !kvp.Key.Persists || kvp.Value <= 0).Select(kvp => kvp.Key))
+                {
+                    mon.StatusConditions.Remove(status);
+                }
+                // Afterwards, check sleep in particular since it's a status that actually affects the state
                 if (mon.StatusConditions.TryGetValue(_sleepStatus, out int sleepDuration))
                 {
                     mon.Sm.State = InstanceState.SLEEP; // In this case mon will begin at sleep and not start phase
@@ -252,8 +258,7 @@ namespace GameSimulator
             if (instance.Sm.State == InstanceState.PREPARATION) // Preparation is the prep of a move, and thus will begin at the move's bars and decrease by the load speed
             {
                 PokemonInstance mon = (PokemonInstance)instance;
-                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
-                nextUpdate = instance.Sm.StateCounter / GetMonMoveChargeSpeed(mon, speedMuliplier); // Bars left divided bars per sec (will return how many seconds it'll take)
+                nextUpdate = instance.Sm.StateCounter / GetMonMoveChargeSpeed(mon, true); // Bars left divided bars per sec (will return how many seconds it'll take). Use all mults
             }
             else // Otherwise it's just a timer
             {
@@ -264,8 +269,7 @@ namespace GameSimulator
                 PokemonInstance mon = (PokemonInstance)instance;
                 double walkUpdate = 1 - instance.Sm.StepPercentage; // How much "steps" i need to do before moving
                 if (walkUpdate < 0) walkUpdate = 0; // Capped to 0 to make the next step happen next one
-                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
-                double speed = GetMonMvtSpeed(mon, speedMuliplier);
+                double speed = GetMonMvtSpeed(mon, true); // Use all mults
                 walkUpdate /= speed; // This becomes the time needed for the next step
                 nextUpdate = Math.Min(nextUpdate, walkUpdate); // The update is whichever's sooner
             }
@@ -283,8 +287,7 @@ namespace GameSimulator
             if ((instance.Sm.State == InstanceState.TARGETING) || (instance.Sm.State == InstanceState.PREPARATION)) // If instance is allowed to plan its own movement, which for now is these states only
             {
                 PokemonInstance mon = (PokemonInstance)instance;
-                double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
-                instance.Sm.StepPercentage += updateDelta * GetMonMvtSpeed(mon, speedMuliplier); // Speed times time is the distance it made
+                instance.Sm.StepPercentage += updateDelta * GetMonMvtSpeed(mon, true); // Speed times time is the distance it made. Use all mults
                 bool performStep = instance.Sm.StepPercentage >= 1;
                 if (performStep || instance.Sm.State == InstanceState.TARGETING) // meaning the mon needs to do a target
                 {
@@ -345,8 +348,7 @@ namespace GameSimulator
                 case InstanceState.PREPARATION:
                     {
                         PokemonInstance mon = (PokemonInstance)instance;
-                        double speedMuliplier = mon.AssociatedTile.Surface.GetSpeedMultiplier(mon);
-                        instance.Sm.StateCounter -= updateDelta * GetMonMoveChargeSpeed(mon, speedMuliplier); // Just load the move bar
+                        instance.Sm.StateCounter -= updateDelta * GetMonMoveChargeSpeed(mon, true); // Just load the move bar. Use all mults
                         if (instance.Sm.StateCounter <= 0) // Once the mon charges all bars, the mon switches automatically to targeting mode
                         {
                             EnterNewState(instance, InstanceState.TARGETING);

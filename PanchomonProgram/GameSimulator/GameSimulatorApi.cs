@@ -17,17 +17,15 @@ namespace GameSimulator
                     if (_ingameMonInstances.Contains(affectedTile.Occupier)) // And finally, if such instance is a mon that can actually receive damage
                     {
                         PokemonInstance targetMon = (PokemonInstance)affectedTile.Occupier;
-                        double monHp = GetMonStat(targetMon, MonStat.HP); // Calculate percentage to be removed
-                        double damage = ApplyDamageFormula(moveUsed, caster, targetMon, bpMod);
-                        targetMon.HpPercent -= damage / monHp; // Apply. Death will be resolved later on by SM but at this stage we know if the move killed or not if needed...
-                        killedOccupier = targetMon.HpPercent <= 0;
+                        double damage = DamageFormula(moveUsed, caster, targetMon, bpMod);
+                        killedOccupier = ApplyDamage(targetMon, damage); // Apply. Death will be resolved later on by SM but at this stage we know if the move killed or not if needed...
                         if (kbDirection != Direction.NONE)
                         {
                             // Todo create knockback handling
                         }
-                        else if (moveUsed.FlinchOnHitDuration > 0) // If no KB, but if move's hit applies flinch, then do it now
+                        else if (moveUsed.OnHitFlinchKbDuration > 0) // If no KB, but if move's hit applies flinch, then do it now
                         {
-                            ApplyFlinch(targetMon, moveUsed.FlinchOnHitDuration * BASE_FLINCH_DURATION, Vector2D.GetOppositeDirection(caster.Sm.Facing)); // Flinch opp looking at where dmg came from (casters pov)
+                            ApplyFlinch(targetMon, moveUsed.OnHitFlinchKbDuration * BASE_FLINCH_DURATION, Vector2D.GetOppositeDirection(caster.Sm.Facing)); // Flinch opp looking at where dmg came from (casters pov)
                         }
                         else
                         {

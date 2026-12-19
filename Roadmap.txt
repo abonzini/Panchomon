@@ -104,20 +104,36 @@ TODO:
     - A tourn or expl then starts doing bracket/maze and updating, until battle begins, then transition out and start with a battle renderer, one that takes queue
 
 - Later developments if succesful:
-    - Protect style attacks (protect, detect, all signature protects)
+    - Protect style attacks
+        - Crafty Shield
+        - Detect
         - Silk trap
         - Protect
+        - Quick Guard
     - Barrier style attacks, dealing with interfaces between tiles
+        - Brick break
+        - Mat Block
     - Terrain moves dealing with chunks of tiles
+        - Electric Terrain
+        - Floral healing (the other effect)
+        - Misty Explosion
+        - Misty Terrain
+        - Rising Voltage
     - Counter type attacks dealing with prep and counter, same for trap moves
         - Comeuppance
+        - Counter
         - Payback
+        - Revenge
     - Moves that fuck with priority queue
         - False Surrender
+        - Focus Punch
+        - Kowtow Cleave
         - Powder
         - Pursuit
         - Snatch
         - Sucker Punch
+        - Thunderclap
+        - Upper Hand
     - Item manipulating moves, like thief, knock off, and stuff that may deal with ground items
         - Embargo
         - Fling
@@ -126,12 +142,21 @@ TODO:
         - Thief
     - Movement based besides the ones implemented
         - Parting Shot
-        - Uturn
+        - Sky Uppercut
+        - U-Turn
+        - Volt Switch
     - Self KO moves
+        - Final Gambit
         - Memento
+        - Misty Explosion
+    - Type-changing moves
+        - Double Shock
+    - Plus/Minus support
+        - Magnetic Flux
     - Bag of random shit if needed
         - Assurance
         - Baddy bad
         - Dragon Cheer
+        - Electrify
         - Nihil Light
         - Torment

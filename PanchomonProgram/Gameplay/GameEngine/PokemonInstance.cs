@@ -33,7 +33,7 @@ namespace Gameplay.GameEngine
         public List<int> ShuffledMoveIndices;
         public int NextMovePicker = 0;
         public PokemonSpecies SpeciesOverride = null;
-        // Functions
+        // Hooks
         public override bool CanSqueezeAround { get => true; set => base.CanSqueezeAround = value; } // Entities can always squeeze around mons (doesn't mean the mons themselves can)
         /// <summary>
         /// Gets the real species of this mon, for graphical and stats reasons
@@ -52,10 +52,12 @@ namespace Gameplay.GameEngine
             PokemonSpecies species = GetRealSpecies();
             return !species.Types.Contains(PokemonType.FLYING); // For now, only way to be grounded is if flying-type
         }
+
         public override string ToString()
         {
             return $"{AssociatedEntity} ({HpPercent * 100}%)";
         }
+        // Aux functions
         public override string Name { get => AssociatedEntity.Name; set => base.Name = value; } // Use associated entity's name
         public override char DebugChar { get => AssociatedEntity.Name[0]; set => base.DebugChar = value; } // Use associated entitiy's name first char
 

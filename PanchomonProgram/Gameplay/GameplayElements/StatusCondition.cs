@@ -1,9 +1,24 @@
-﻿namespace Gameplay.GameplayElements
+﻿using Gameplay.GameEngine;
+
+namespace Gameplay.GameplayElements
 {
     public class StatusCondition : GameplayElement
     {
         // Massive list of all of them and their effects (less friendly than storing in Json but allow for complex behaviours)
         public bool Persists = false; /// Whether they persist post-battle
+        // Hooks
+        #region STAT MOD HOOKS
+        /// <summary>
+        /// Returns the stat multiplier of a mon with this status
+        /// </summary>
+        /// <param name="stat">Stat mult to fetch</param>
+        /// <returns>The stat multiplier</returns>
+        public double GetStatMultiplier(MonStat stat)
+        {
+            return _statMultHook(this, stat);
+        }
+        Func<StatusCondition, MonStat, double> _statMultHook { get; set; } = delegate (StatusCondition sc, MonStat stat) { return 1; }; // Implementation for a status to return stat mod
+        #endregion
         public static IEnumerable<StatusCondition> GetAllNonVolatileStatus()
         {
             Console.WriteLine("Getting all Status");
@@ -11,7 +26,16 @@
             {
                 Name = "Paralysis",
                 _description = "This Pokemon is Paralyzed, it's speed is 25% of its maximum.",
-                Persists = true
+                Persists = true,
+                _statMultHook = delegate (StatusCondition sc, MonStat stat) // Paralysis reduces speed by 25%
+                {
+                    double result = 1; // By default doesn't affect
+                    if (stat == MonStat.SPEED)
+                    {
+                        result = 0.25;
+                    }
+                    return result;
+                }
             };
             yield return new StatusCondition()
             {
