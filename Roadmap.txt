@@ -105,6 +105,7 @@ TODO:
 
 - Later developments if succesful:
     - Protect style attacks
+        - Burning Bulwark
         - Crafty Shield
         - Detect
         - Silk trap
@@ -120,24 +121,34 @@ TODO:
         - Misty Terrain
         - Rising Voltage
     - Counter type attacks dealing with prep and counter, same for trap moves
+        - Beak Blast
         - Comeuppance
         - Counter
         - Payback
         - Revenge
     - Moves that fuck with priority queue
         - False Surrender
+        - Fire Pledge
+        - Grass Pledge 
         - Focus Punch
+        - Fusion Bolt
+        - Fusion Flare
         - Kowtow Cleave
         - Powder
         - Pursuit
+        - Shell Trap
         - Snatch
         - Sucker Punch
         - Thunderclap
         - Upper Hand
+        - Water Pledge
     - Item manipulating moves, like thief, knock off, and stuff that may deal with ground items
+        - Acrobatics
         - Embargo
         - Fling
+        - Incinerate
         - Knock Off
+        - Pluck
         - Switcheroo
         - Thief
     - Movement based besides the ones implemented
@@ -151,6 +162,7 @@ TODO:
         - Misty Explosion
     - Type-changing moves
         - Double Shock
+        - Burn Up
     - Plus/Minus support
         - Magnetic Flux
     - Bag of random shit if needed
@@ -158,5 +170,7 @@ TODO:
         - Baddy bad
         - Dragon Cheer
         - Electrify
+        - Mirror Move
         - Nihil Light
         - Torment
+        - Tailwind

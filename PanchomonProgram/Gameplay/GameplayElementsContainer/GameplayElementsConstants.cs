@@ -6,7 +6,8 @@
         public const string GENERIC_TYPE_STRING = "<Type>";
         // General gameplay stuff
         public const int NUM_BATTLE_MOVES = 4; /// Each mon will have 4 moves at most
-        // General teambuild things
+        public const int SIGNATURE_MOVE_MAX_USERS = 3; /// How many families have a sig move so it's still considered signature? This is so mons that had a sig but was kinda distributed after can still equip more frequently
+        // General gameplay param
         public const int SHINY_CHANCE = 500; /// Shiny chance of 1 in 500
         public const int DEFAULT_BATTLE_NMONS = 3; /// Tournaments are 3v3 and only 3 mon total per team, same for wild mons
         public const int DEFAULT_JEWELRY_DURATION = 3; /// Unsure how I'll deal with jewelry, default 3

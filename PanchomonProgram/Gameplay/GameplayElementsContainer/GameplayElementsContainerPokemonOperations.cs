@@ -98,9 +98,9 @@ namespace Gameplay.GameplayElementsContainer
             List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
             if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
             if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
-            if (filteredMoves.Any(m => m.SpeciesLearned == 1)) // Filter to look for signature moves (moves that are learned by a single species, will add here)
+            if (filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Filter to look for signature moves (moves that are learned by very few species, will add here)
             {
-                filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned == 1)];
+                filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
             }
             if (tryEnforceMoves[0] != null && filteredMoves.Contains(tryEnforceMoves[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
             {
@@ -114,9 +114,9 @@ namespace Gameplay.GameplayElementsContainer
             for (int i = 1; i < mon.Moves.Length; i++)
             {
                 List<Move> nextMoveSet = [.. availableMoves];
-                if (nextMoveSet.Any(m => m.SpeciesLearned == 1)) // Continue searching for signature moves
+                if (nextMoveSet.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
                 {
-                    nextMoveSet = [.. nextMoveSet.Where(m => m.SpeciesLearned == 1)];
+                    nextMoveSet = [.. nextMoveSet.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
                 }
                 if (tryEnforceMoves[i] != null && nextMoveSet.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
                 {
@@ -134,24 +134,7 @@ namespace Gameplay.GameplayElementsContainer
         /// <param name="rng">Rng to use when shuffling</param>
         public static void UpdatePokemon(PokemonEntity mon, Random rng)
         {
-            List<Move> availableMoves = [.. mon.Species.Moveset];
-            // Move 1 is always a stab (if available)
-            if (mon.Moves[0] == null) // If mon has no move 0 yet, add a stab if possible
-            {
-                // Move 1 is always a stab (if available), a damaging move if unavailable, and any move otherwise
-                List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
-                if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
-                if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
-                if (mon.Moves[1] != null) filteredMoves.Remove(mon.Moves[1]); // Avoid repeating move 2
-                // Ok assignt the stab
-                mon.Moves[0] = GeneralUtilities.GetRandomPick(filteredMoves, rng);
-                if (mon.Moves[0] != null) availableMoves.Remove(mon.Moves[0]); // Remove from list, to reroll move 2
-            }
-            // Reroll move 2
-            if (mon.Moves[1] == null)
-            {
-                if (availableMoves.Count > 0) mon.Moves[1] = GeneralUtilities.GetRandomPick(availableMoves, rng);
-            }
+            RollPokemonMoves(mon, rng, mon.Moves); // Roll mon moves according to algo, trying to keep moves unless better things showed up
             // Then abilities, simpler
             List<Ability> availableAbilities = [.. mon.Species.Abilities.Except(mon.Abilities)];
             GeneralUtilities.ShuffleList(availableAbilities, rng); // Shuffle it
