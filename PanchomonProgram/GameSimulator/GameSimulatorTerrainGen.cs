@@ -1035,7 +1035,7 @@ namespace GameSimulator
             return false; // This tool won't be able to generate new partitions even in aggressive mode, so use carefully and usually by the end
         }
         /// <summary>
-        /// Dries tiles of a specific tile corresponding to a brush. The drying is done in layers. Drying copies surface/cliff and removes objects/effects
+        /// Dries tiles of a specific tile corresponding to a brush. The drying is done in layers. Drying copies surface/cliff and removes objects/effects if aggressive
         /// </summary>
         /// <param name="bounds">Bounds where the brush will be checked and performed</param>
         /// <param name="parameters">Params for expansion</param>
@@ -1082,6 +1082,11 @@ namespace GameSimulator
                         {
                             Tile overrideTile = GeneralUtilities.GetRandomPick(overrideCandidates, _rng); // Choose which tile will be used to override
                             Tile tileToOverride = GetTileIfValid(coord);
+                            if (parameters.Aggressive) // Aggressive param also removes occupiers (e.g. for tunneling)
+                            {
+                                tileToOverride.Occupier = null;
+                                tileToOverride.Effect = null;
+                            }
                             tileToOverride.Surface = overrideTile.Surface;
                             tileToOverride.CliffFace = overrideTile.CliffFace;
                             coordsToDry.Remove(coord); // This tile is now dry and is now removed
