@@ -62,7 +62,7 @@ namespace GameSimulator
             // Add all the stat multipliers caused by status
             foreach (StatusCondition status in mon.StatusConditions.Keys)
             {
-                multiplier *= status.GetStatMultiplier(stat);
+                multiplier *= status.GetStatMultiplier(mon, stat);
             }
             // Add tile-based ones where mon is currently standing (if req!)
             if (includeTileMults && mon.AssociatedTile != null)

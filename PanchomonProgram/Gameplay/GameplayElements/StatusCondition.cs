@@ -11,13 +11,14 @@ namespace Gameplay.GameplayElements
         /// <summary>
         /// Returns the stat multiplier of a mon with this status
         /// </summary>
+        /// <param name="mon">Mon to check (in case it's relevant or need to look for extra data in here</param>
         /// <param name="stat">Stat mult to fetch</param>
         /// <returns>The stat multiplier</returns>
-        public double GetStatMultiplier(MonStat stat)
+        public double GetStatMultiplier(PokemonInstance mon, MonStat stat)
         {
-            return _statMultHook(this, stat);
+            return _statMultHook(this, mon, stat);
         }
-        Func<StatusCondition, MonStat, double> _statMultHook { get; set; } = delegate (StatusCondition sc, MonStat stat) { return 1; }; // Implementation for a status to return stat mod
+        Func<StatusCondition, PokemonInstance, MonStat, double> _statMultHook { get; set; } = delegate (StatusCondition sc, PokemonInstance mon, MonStat stat) { return 1; }; // Implementation for a status to return stat mod
         #endregion
         public static IEnumerable<StatusCondition> GetAllNonVolatileStatus()
         {
@@ -27,7 +28,7 @@ namespace Gameplay.GameplayElements
                 Name = "Paralysis",
                 _description = "This Pokemon is Paralyzed, it's speed is 25% of its maximum.",
                 Persists = true,
-                _statMultHook = delegate (StatusCondition sc, MonStat stat) // Paralysis reduces speed by 25%
+                _statMultHook = delegate (StatusCondition sc, PokemonInstance mon, MonStat stat) // Paralysis reduces speed by 25%
                 {
                     double result = 1; // By default doesn't affect
                     if (stat == MonStat.SPEED)

@@ -23,6 +23,10 @@ namespace GameSimulator
             {
                 typeModifier *= GameplayElementsContainer.GlobalData.DefensiveTypeChart[type][moveUsed.Type];
             }
+            if (moveUsed.Type == PokemonType.GROUND && !receiver.IsGrounded()) // Special interaction, non-grounded mons don't receive ground damage
+            {
+                typeModifier *= 0;
+            }
             switch (moveUsed.EffectType)
             {
                 case EffectType.DAMAGE_FORMULA:
