@@ -73,6 +73,7 @@ namespace Gameplay.GameplayElementsContainer
         /// <param name="tryEnforceMoves">Moves that will try to enforce into the mon unless there's absolutely better option, in that order exactly</param>
         public static void RollPokemonMoves(PokemonEntity mon, Random rng, Move[] tryEnforceMoves = null)
         {
+            int sigMoves = 0;
             double monHighestStat = Math.Max(mon.Species.Stats[(int)MonStat.ATK], mon.Species.Stats[(int)MonStat.SPATK]); // Get whichever is the highest atk
             tryEnforceMoves ??= [null, null, null]; // No enforced moves
             mon.Moves = [null, null, null]; // Clear the mon's move list
@@ -98,9 +99,10 @@ namespace Gameplay.GameplayElementsContainer
             List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
             if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
             if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
-            if (filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Filter to look for signature moves (moves that are learned by very few species, will add here)
+            if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Filter to look for signature moves (moves that are learned by very few species, will add here)
             {
                 filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
+                sigMoves++;
             }
             if (tryEnforceMoves[0] != null && filteredMoves.Contains(tryEnforceMoves[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
             {
@@ -113,17 +115,18 @@ namespace Gameplay.GameplayElementsContainer
             // Reroll rest of moves
             for (int i = 1; i < mon.Moves.Length; i++)
             {
-                List<Move> nextMoveSet = [.. availableMoves];
-                if (nextMoveSet.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
+                filteredMoves = [.. availableMoves];
+                if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
                 {
-                    nextMoveSet = [.. nextMoveSet.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
+                    filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
+                    sigMoves++;
                 }
-                if (tryEnforceMoves[i] != null && nextMoveSet.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
+                if (tryEnforceMoves[i] != null && filteredMoves.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
                 {
-                    nextMoveSet = [tryEnforceMoves[i]];
+                    filteredMoves = [tryEnforceMoves[i]];
                 }
-                nextMoveSet = [.. nextMoveSet.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort by utility
-                mon.Moves[i] = nextMoveSet[0];
+                filteredMoves = [.. filteredMoves.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort by utility
+                mon.Moves[i] = filteredMoves[0];
                 availableMoves.Remove(mon.Moves[i]); // Remove from list, to reroll other moves
             }
         }

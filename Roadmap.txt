@@ -109,14 +109,18 @@ TODO:
         - Crafty Shield
         - Detect
         - Silk trap
+        - Spiky Shield
         - Protect
         - Quick Guard
     - Barrier style attacks, dealing with interfaces between tiles
+        - Aurora Veil
         - Brick break
         - Mat Block
     - Terrain moves dealing with chunks of tiles
         - Electric Terrain
         - Floral healing (the other effect)
+        - Grassy Glide
+        - Grassy Terrain
         - Misty Explosion
         - Misty Terrain
         - Rising Voltage
@@ -149,6 +153,7 @@ TODO:
         - Incinerate
         - Knock Off
         - Pluck
+        - Poltergeist
         - Switcheroo
         - Thief
     - Movement based besides the ones implemented
@@ -161,16 +166,26 @@ TODO:
         - Memento
         - Misty Explosion
     - Type-changing moves
-        - Double Shock
         - Burn Up
+        - Double Shock
+        - Forest's Curse
+        - Trick-or-Treat
     - Plus/Minus support
         - Magnetic Flux
     - Bag of random shit if needed
         - Assurance
         - Baddy bad
+        - Beat Up
+        - Curse
+        - Destiny Bond
         - Dragon Cheer
         - Electrify
+        - Grudge
         - Mirror Move
+        - Mist
+        - Mud Sport
         - Nihil Light
+        - Sand Attack
+        - Sheer Cold
         - Torment
         - Tailwind

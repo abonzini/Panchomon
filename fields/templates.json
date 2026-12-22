@@ -166,7 +166,7 @@
                 "DimensionalParameters": [
                     {
                         "Min": 1,
-                        "Max": 3,
+                        "Max": 2,
                         "Decay": 2
                     },
                     {}
@@ -202,8 +202,54 @@
                 "ChildTarget": "ALL",
                 "Action": "PAINT_AT_EDGES",
                 "DirectionsToApply": [
+                    "E"
+                ],
+                "Brush": {
+                    "Occupier": "Computer Desk (W)"
+                },
+                "DimensionalParameters": [
+                    {
+                        "Min": 1,
+                        "Max": 2,
+                        "Decay": 2
+                    },
+                    {}
+                ],
+                "PartitionActions": [
+                    {
+                        "ChildTarget": "ALL",
+                        "Action": "PATH_FROM_PARTITION",
+                        "DirectionsToApply": [
+                            "W"
+                        ],
+                        "Brush": {
+                            "Occupier": "Office Chair"
+                        },
+                        "DimensionalParameters": [
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            },
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            },
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "ChildTarget": "ALL",
+                "Action": "PAINT_AT_EDGES",
+                "DirectionsToApply": [
                     "N",
-                    "W"
+                    "W",
+                    "E",
+                    "S"
                 ],
                 "Brush": {
                     "Occupier": "Lab Tank"
@@ -671,6 +717,49 @@
                         "Action": "PATH_FROM_PARTITION",
                         "DirectionsToApply": [
                             "E"
+                        ],
+                        "Brush": {
+                            "Occupier": "Office Chair"
+                        },
+                        "DimensionalParameters": [
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            },
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            },
+                            {
+                                "Min": 1,
+                                "Max": 1
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "ChildTarget": "ALL",
+                "Action": "PAINT_AT_EDGES",
+                "DirectionsToApply": [
+                    "E"
+                ],
+                "Brush": {
+                    "Occupier": "Computer Desk (W)"
+                },
+                "DimensionalParameters": [
+                    {
+                        "Min": 1,
+                        "Max": 1
+                    },
+                    {}
+                ],
+                "PartitionActions": [
+                    {
+                        "ChildTarget": "ALL",
+                        "Action": "PATH_FROM_PARTITION",
+                        "DirectionsToApply": [
+                            "W"
                         ],
                         "Brush": {
                             "Occupier": "Office Chair"
