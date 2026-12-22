@@ -124,6 +124,7 @@ TODO:
         - Misty Explosion
         - Misty Terrain
         - Rising Voltage
+        - Safeguard
     - Counter type attacks dealing with prep and counter, same for trap moves
         - Beak Blast
         - Comeuppance
@@ -133,59 +134,123 @@ TODO:
     - Moves that fuck with priority queue
         - False Surrender
         - Fire Pledge
-        - Grass Pledge 
+        - Grass Pledge
+        - Feint
         - Focus Punch
         - Fusion Bolt
         - Fusion Flare
         - Kowtow Cleave
         - Powder
         - Pursuit
+        - Revival Blessing
         - Shell Trap
+        - Sleep Talk
         - Snatch
+        - Snore
         - Sucker Punch
         - Thunderclap
         - Upper Hand
         - Water Pledge
     - Item manipulating moves, like thief, knock off, and stuff that may deal with ground items
         - Acrobatics
+        - Bestow
+        - Covet
         - Embargo
         - Fling
         - Incinerate
         - Knock Off
+        - Natural Gift
         - Pluck
         - Poltergeist
+        - Recycle
+        - Stuff Cheeks
         - Switcheroo
+        - Teatime
         - Thief
     - Movement based besides the ones implemented
+        - Baton Pass
+        - Block
         - Parting Shot
         - Sky Uppercut
         - U-Turn
         - Volt Switch
     - Self KO moves
+        - Explosion
         - Final Gambit
         - Memento
         - Misty Explosion
+        - Self-Destruct
     - Type-changing moves
         - Burn Up
+        - Camouflage
         - Double Shock
         - Forest's Curse
+        - Reflect Type
         - Trick-or-Treat
     - Plus/Minus support
         - Magnetic Flux
+    - Moves that summon new entities
+        - Double Team
+        - Shed Tail
+        - Substitute
+        - Sweet Scent
+    - Moves that change the move used
+        - Assist
+        - Copycat
+        - Metronome
+        - Me First
+        - Mirror Move
+        - Mimic
     - Bag of random shit if needed
+        - After you
         - Assurance
-        - Baddy bad
         - Beat Up
+        - Celebrate
+        - Conversion
+        - Conversion 2
         - Curse
         - Destiny Bond
         - Dragon Cheer
+        - Doodle
         - Electrify
+        - Encore
+        - Endeavor
+        - Endure
+        - Entrainment
+        - False Swipe
+        - Flash
+        - Focus Energy
+        - Foresight
         - Grudge
-        - Mirror Move
+        - Guillotine
+        - Happy Hour
+        - Hidden Power
+        - Hold Back
+        - Hold Hands
+        - Laser Focus
+        - Lucky Chant
+        - Mind Reader
         - Mist
+        - Minimize
         - Mud Sport
         - Nihil Light
+        - Odor Sleuth
+        - Pain Split
+        - Power Shift
         - Sand Attack
+        - Secret Power
         - Sheer Cold
-        - Torment
+        - Simple
+        - Sketch (technically does exist)
+        - Smokescreen
+        - Spit Up
+        - Splash
+        - Stockpile
+        - Struggle
+        - Swallow
         - Tailwind
+        - Tera Blast
+        - Terrain Pulse
+        - Torment
+        - Trump Card
+        - Yawn
