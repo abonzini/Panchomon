@@ -32,6 +32,7 @@ namespace Gameplay.GameEngine
         // Fields that are reset or calculated during battle
         public List<int> ShuffledMoveIndices;
         public int NextMovePicker = 0;
+        public List<int> MoveUses;
         public PokemonSpecies SpeciesOverride = null;
         // Hooks
         public override bool CanSqueezeAround { get => true; set => base.CanSqueezeAround = value; } // Entities can always squeeze around mons (doesn't mean the mons themselves can)

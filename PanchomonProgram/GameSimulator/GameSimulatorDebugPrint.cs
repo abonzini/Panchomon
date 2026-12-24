@@ -67,5 +67,14 @@ namespace GameSimulator
                 Console.WriteLine(description);
             }
         }
+        /// <summary>
+        /// Basically to mark areas of interest in code where I want it to stop until I check what I'm interested in
+        /// </summary>
+        /// <param name="str">Str to print</param>
+        void DebugPermanentBreakpoint(string str)
+        {
+            Console.WriteLine($"[DEBUG PERMANENT BREAKPOINT]: {str}");
+            Console.ReadLine();
+        }
     }
 }

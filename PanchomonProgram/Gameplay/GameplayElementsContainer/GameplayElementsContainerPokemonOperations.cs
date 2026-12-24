@@ -116,18 +116,21 @@ namespace Gameplay.GameplayElementsContainer
             for (int i = 1; i < mon.Moves.Length; i++)
             {
                 filteredMoves = [.. availableMoves];
-                if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
+                if (filteredMoves.Count > 0)
                 {
-                    filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
-                    sigMoves++;
+                    if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
+                    {
+                        filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
+                        sigMoves++;
+                    }
+                    if (tryEnforceMoves[i] != null && filteredMoves.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
+                    {
+                        filteredMoves = [tryEnforceMoves[i]];
+                    }
+                    filteredMoves = [.. filteredMoves.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort by utility
+                    mon.Moves[i] = filteredMoves[0];
+                    availableMoves.Remove(mon.Moves[i]); // Remove from list, to reroll other moves
                 }
-                if (tryEnforceMoves[i] != null && filteredMoves.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
-                {
-                    filteredMoves = [tryEnforceMoves[i]];
-                }
-                filteredMoves = [.. filteredMoves.OrderBy(m => GeneralUtilities.GetSortableRandomWeight(GetMoveChooseWeight(mon, m), rng))]; // Sort by utility
-                mon.Moves[i] = filteredMoves[0];
-                availableMoves.Remove(mon.Moves[i]); // Remove from list, to reroll other moves
             }
         }
         /// <summary>

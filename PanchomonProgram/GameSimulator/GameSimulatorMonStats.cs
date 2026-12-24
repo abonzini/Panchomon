@@ -93,13 +93,14 @@ namespace GameSimulator
             return Math.Sqrt(GetMonStat(mon, MonStat.SPEED, includeTileMults) / (GetMonWeight(mon) + EXTRA_MON_WEIGHT));
         }
         /// <summary>
-        /// Since Mvt speed is not proportional to speed, need to obtain the multiplier that makes the speed boost resonable w.r.t mvt speed
+        /// Returns a new movement speed obtained if there was a new multiplier
         /// </summary>
-        /// <param name="baseSpeedMultiplier">Base speed multiplier applied</param>
-        /// <returns>The value of how much mvt speed will need to be affected by</returns>
-        double GetMvtSpeedMultiplier(double baseSpeedMultiplier)
+        /// <param name="oldMvtSpeed">The old/base movement speed without multiplier</param>
+        /// <param name="multiplier">Speed multiplier applied</param>
+        /// <returns>The newly modified movement speed</returns>
+        double GetNewMovementSpeed(double oldMvtSpeed, double multiplier)
         {
-            return Math.Sqrt(baseSpeedMultiplier); // For now just a sqrt lol
+            return oldMvtSpeed * Math.Sqrt(multiplier);
         }
         /// <summary>
         /// Returns the move charging speed in bars/s
@@ -110,6 +111,16 @@ namespace GameSimulator
         double GetMonMoveChargeSpeed(PokemonInstance mon, bool includeTileMults)
         {
             return (GetMonStat(mon, MonStat.SPEED, includeTileMults) / MOVE_CHARGE_CONSTANT) + MIN_MOVE_CHARGE_SPEED;
+        }
+        /// <summary>
+        /// Returns a new charge speed obtained if there was a new multiplier
+        /// </summary>
+        /// <param name="oldChargeSpeed">The old/base charge speed without multiplier</param>
+        /// <param name="multiplier">Speed multiplier applied</param>
+        /// <returns>The newly modified charge speed</returns>
+        double GetNewChargeSpeed(double oldChargeSpeed, double multiplier)
+        {
+            return (multiplier * (oldChargeSpeed - MIN_MOVE_CHARGE_SPEED)) + MIN_MOVE_CHARGE_SPEED;
         }
     }
 }

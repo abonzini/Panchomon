@@ -92,6 +92,7 @@ namespace Gameplay.GameplayElements
         public MoveTargetingMode TargetingMode; // A null list means move doesn't target nor seeks target (e.g. target self)
         public double OnHitFlinchKbDuration = 1; // How much time of the base flinch time this move will apply to targets hit (0 if move doesn't flinch)
         public MonStat? SelfBoostOffStat = null; // If move has a self boost stat, meaning it boosts atk or spatk, this var holds which
+        public int Uses = -1; // How many times the move can be used, -1 or any negative for infinite uses
         // Hooks
         #region CAST HOOK
         /// <summary>

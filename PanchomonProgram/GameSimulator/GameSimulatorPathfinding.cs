@@ -98,8 +98,8 @@ namespace GameSimulator
                 // Mon prefers to move to a tile where it charges faster ig
                 foreach (Vector2D potentialTile in _namedPartitions.Values.SelectMany(p => p.GetAllTileCoords()).Where(c => CoordIsUsable(c, casterTile)))
                 {
-                    // Hack: GetSpeedMultiplier is used directly because coord is not null (coordisusable)
-                    double tileBasedSpeedImprovement = GetMvtSpeedMultiplier(GetTileStatMultiplier(caster, GetTileIfValid(potentialTile), MonStat.SPEED));
+                    // Hack: GetSpeedMultiplier is used directly because coord is not null (coordisusable). Can use the multiplier value directly since more mult implies more speed and vice versa
+                    double tileBasedSpeedImprovement = GetTileStatMultiplier(caster, GetTileIfValid(potentialTile), MonStat.SPEED);
                     if (tileBasedSpeedImprovement > 1)
                     {
                         result[new TargetingContext(potentialTile, Direction.NONE, null)] = tileBasedSpeedImprovement;
@@ -374,20 +374,21 @@ namespace GameSimulator
             // Things about the mon attempting to move
             Vector2D startCoord = mon.AssociatedTile.Coord;
             Direction facingDir = mon.Sm.Facing; // Where the mon is facing, prioritize this by a little bit to avoid zigzag stuff
-            double baseStepCost = GetMonMvtSpeed(mon, false); // Mov speed in tile/s. Won't use tile-based multipliers because these'll be surface dependent
-            baseStepCost = 1 / baseStepCost; // tilecost will be altered if the mon can move faster in some terrains but notyet
-            double remainingMoveChargeTime = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter / GetMonMoveChargeSpeed(mon, false) : 0; // How much more time this mon has to go to charge their moves
-            double remainingTimeOut = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity; // How much time I have before I can't use the move at all
-            if (remainingTimeOut > baseStepCost && remainingMoveChargeTime < baseStepCost) remainingMoveChargeTime = baseStepCost * 0.99; // This is to avoid moves with 0 cost (i.e. already in the tile) to have infinite dps, or so high that it favors it to doing a couple extra steps to align to right place. This will depend on the remaining time the mon has, and the actual improvement. It is essentially adding a fake "step" time to moves exectured where caster is standing to make it competitive w.r.t at least one adj tile
+            double baseMovSpeed = GetMonMvtSpeed(mon, false); // Mov speed in tile/s. Won't use tile-based multipliers because these'll be surface dependent
+            double baseChargeSpeed = GetMonMoveChargeSpeed(mon, false); // Mov charging speed in bars/s (read above)
             // Dijkstra and actual search and determining winner
-            Dictionary<Vector2D, double> tileCosts = [];
+            Dictionary<Vector2D, double> tileTotalTime = [];
             PriorityQueue<Vector2D, double> frontier = new PriorityQueue<Vector2D, double>(); // Frontier for this particular goal
             Dictionary<Vector2D, Vector2D> tileBestConnection = [];
             Dictionary<Vector2D, Vector2D> tileBestNextStep = [];
-            tileCosts[startCoord] = 0;
+            tileTotalTime[startCoord] = 0;
             frontier.Enqueue(startCoord, 0);
             tileBestConnection[startCoord] = startCoord;
             tileBestNextStep[startCoord] = startCoord;
+            // Some extra things to calculate context of when a move is ready, etc
+            Dictionary<Vector2D, double> tileChargeLeft = [];
+            double moveBarsLeft = (mon.Sm.State == InstanceState.PREPARATION) ? mon.Sm.StateCounter : 0;
+            tileChargeLeft[startCoord] = moveBarsLeft;
             // To determine choice between multiple goals
             TargetingContext bestTargetingContext = new TargetingContext(startCoord, facingDir, null); // If no good options, mon will just stay sill, better than hitting friends
             double bestScore = -double.Epsilon; // A path of 0 is still the best path even if mon won't be able to succeed
@@ -397,17 +398,27 @@ namespace GameSimulator
             {
                 TargetingContext goal = goalKvp.Key;
                 double effectScore = goalKvp.Value;
-                double goalTotalCost = double.PositiveInfinity; // If unreachable, unfortunately will have inf cost
                 // Do Dijkstra stuff
-                while (!tileCosts.ContainsKey(goal.Coord) && frontier.Count > 0) // Continue until goal is found or frontier ran out (strange combo, would ony happen if goal unaccesible)
+                while (!tileTotalTime.ContainsKey(goal.Coord) && frontier.Count > 0) // Continue until goal is found or frontier ran out (strange combo, would ony happen if goal unaccesible)
                 {
+                    if (_debugPathfinding) DebugDrawGrid("Explored tiles", [.. tileTotalTime.Keys]);
                     Vector2D nextTile = frontier.Dequeue();
-                    if (_debugPathfinding) DebugDrawGrid("Explored tiles", [.. tileCosts.Keys]);
-                    double nextCost = tileCosts[nextTile];
-                    foreach (Vector2D adjCoord in GetAdjacentCoords(nextTile, false)) // Get all neighbors. TODO: Add option for some mons to be able to squeeze better
+                    double accumulatedCost = tileTotalTime[nextTile];
+                    // Also check the cost to leave this tile, knowing the tile exists
+                    double speedMultiplier = GetTileStatMultiplier(mon, GetTileIfValid(nextTile), MonStat.SPEED);
+                    double leaveTileTime = 1 / GetNewMovementSpeed(baseMovSpeed, speedMultiplier);
+                    // Also check how much the load bar moved while leaving this tile
+                    moveBarsLeft = tileChargeLeft[nextTile];
+                    if (moveBarsLeft > 0) // If still charging, continue updating
                     {
-                        if (tileCosts.ContainsKey(adjCoord)) continue; // Skip tile if already explored as Dijkstra guarantees first instance is min cost
-                        double candidateCost = baseStepCost;
+                        moveBarsLeft -= leaveTileTime * GetNewChargeSpeed(baseChargeSpeed, speedMultiplier); // In the time the movement happened the move bar charged somewhat, add this value
+                        if (moveBarsLeft < 0) moveBarsLeft = 0;
+                    }
+                    // Now check neigbors, add to queue
+                    foreach (Vector2D adjCoord in GetAdjacentCoords(nextTile, false)) // Get all neighbors. TODO: Add limber option for some mons to be able to squeeze better
+                    {
+                        if (tileTotalTime.ContainsKey(adjCoord)) continue; // Skip tile if already explored as Dijkstra guarantees first instance is min cost
+                        double candidateCost = 1;
                         if (!CoordIsUsable(adjCoord, startCoord))
                         {
                             if (CanPlanPathOverTile(adjCoord))
@@ -423,19 +434,19 @@ namespace GameSimulator
                         {
                             candidateCost *= 1.01; // Increase cost slightly to nudge movement plan to always try to move straight
                         }
-                        // Add the multiplier of the tile. To see if tile makes the unit move slower due to a speed reduction
-                        candidateCost /= GetMvtSpeedMultiplier(GetTileStatMultiplier(mon, GetTileIfValid(adjCoord), MonStat.SPEED)); // Add speed mults from this tile, will be transformed into mvt speed gains. Tile is guaranteed valid at this point too
+                        candidateCost *= leaveTileTime; // The actual time cost to move from into a desired tile (travel time to adjCoord)
                         // Ok time to add the new tile into the fray
-                        double newCost = nextCost + candidateCost;
-                        tileCosts[adjCoord] = newCost;
+                        double newCost = accumulatedCost + candidateCost;
+                        tileTotalTime[adjCoord] = newCost;
                         frontier.Enqueue(adjCoord, newCost);
                         tileBestConnection[adjCoord] = nextTile; // Best way is where i came from
                         tileBestNextStep[adjCoord] = (nextTile == startCoord) ? adjCoord : tileBestNextStep[nextTile]; // propagate best origin to decide single step
+                        tileChargeLeft[adjCoord] = moveBarsLeft; // This is how much charged the move is at this stage
                     }
                 }
                 if (_debugPathfinding)
                 {
-                    if (tileCosts.ContainsKey(goal.Coord)) // Print path to goal
+                    if (tileTotalTime.ContainsKey(goal.Coord)) // Print path to goal
                     {
                         HashSet<Vector2D> bestpathTiles = [];
                         Vector2D checkedTile = goal.Coord;
@@ -448,23 +459,46 @@ namespace GameSimulator
                     }
                     else // Not found?1 just pritn explored and error message
                     {
-                        DebugDrawGrid($"Path to goal {goal.Coord} not found!", [.. tileCosts.Keys]);
+                        DebugDrawGrid($"Path to goal {goal.Coord} not found!", [.. tileTotalTime.Keys]);
                     }
                 }
                 // Now the goal with its total time cost is known
-                if (tileCosts.TryGetValue(goal.Coord, out double pathCost))
+                if (tileTotalTime.TryGetValue(goal.Coord, out double pathCost)) // In case the goal is reachable, then check if it's best option (unreachable goals are not even considered)
                 {
-                    goalTotalCost = pathCost;
-                }
-                if (goalTotalCost < remainingMoveChargeTime) goalTotalCost = remainingMoveChargeTime; // This is to deprioritize the shortest path when mon will take a while to charge anyway
-                if (goalTotalCost > remainingTimeOut) goalTotalCost = double.PositiveInfinity; // If move will time out before I can go there, essentially same as nothing possible
-                goalTotalCost = effectScore / goalTotalCost; // Calculate the goal in essentially dps (or actually, effect per second)
-                // TODO: Mult here if target needs to be prioritized (ability, nature, etc)
-                if (goalTotalCost > bestScore) // This will only happen if goal is reachable
-                {
-                    bestTargetingContext = goal;
-                    bestScore = goalTotalCost;
-                    bestNextTile = tileBestNextStep[goal.Coord];
+                    // Path cost contains the time at the tile, and then needs to (potentially) wait until preparation time
+                    double remainingTime = tileChargeLeft[goal.Coord]; // This is how much bar left to charge (if any)
+                    double speedMultiplier = GetTileStatMultiplier(mon, GetTileIfValid(goal.Coord), MonStat.SPEED);
+                    remainingTime /= GetNewChargeSpeed(baseChargeSpeed, speedMultiplier); // How much time remaining would it take to charge the bar
+                    remainingTime += pathCost;
+                    double timeout = (mon.Sm.State == InstanceState.TARGETING) ? mon.Sm.StateCounter : double.PositiveInfinity;
+                    if (remainingTime < timeout) // No point in planning if going to timeout
+                    {
+                        if (remainingTime == 0) // This is specifically in the case where mon is already standing in the exact place it'd need to be (e.g standing in a valid target)
+                        {
+                            remainingTime = 0.99 / GetNewMovementSpeed(baseMovSpeed, speedMultiplier); // In this case, give the mon the chance to consider moving 1 more time (or more) if this provides notable improvements
+                            // If this would time out however, do not do this
+                            if (remainingTime > timeout)
+                            {
+                                remainingTime = 0;
+                            }
+                        }
+                        double resultingScore = effectScore / remainingTime; // Calculate the goal in essentially dps (or actually, effect per second)
+                        // TODO: Mult here if target needs to be prioritized (ability, nature, etc)
+                        bool betterGoal = resultingScore > bestScore;
+                        if (resultingScore == bestScore) // If identical (very rare, involves still-charging states in the same direction, and then basically just pick the closest
+                        {
+                            int distToTarget = (goal.Coord - goal.Target.AssociatedTile.Coord).LinfModule;
+                            int oldDistToTarget = (bestTargetingContext.Coord - bestTargetingContext.Target.AssociatedTile.Coord).LinfModule;
+                            // Basically, if conditions are very equal, then choose the closest distance since it'll look better and means there's better aiming of proj
+                            betterGoal = distToTarget < oldDistToTarget;
+                        }
+                        if (betterGoal) // This will only happen if goal is reachable
+                        {
+                            bestTargetingContext = goal;
+                            bestScore = resultingScore;
+                            bestNextTile = tileBestNextStep[goal.Coord];
+                        }
+                    }
                 }
             }
             // Finally, explored all possible goals

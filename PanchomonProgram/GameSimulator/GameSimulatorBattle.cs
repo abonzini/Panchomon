@@ -142,8 +142,10 @@ namespace GameSimulator
             if (mon != null)
             {
                 // If not null, can then initialize it
+                mon.SpeciesOverride = null;
                 mon.ShuffledMoveIndices = [.. Enumerable.Range(0, mon.ActiveMoves.Count)];
                 RefreshMonMoves(mon);
+                mon.MoveUses = [.. mon.ActiveMoves.Select(m => m.Uses)];
                 // Then create a state machine for the mon and add into db
                 _ingameMonInstances.Add(mon);
                 mon.Sm = new InstanceStateMachine();
@@ -246,7 +248,16 @@ namespace GameSimulator
         /// <returns>The move currently selected</returns>
         Move FetchMonCurrentMove(PokemonInstance mon)
         {
-            return mon.ActiveMoves[mon.ShuffledMoveIndices[mon.NextMovePicker]];
+            return mon.ActiveMoves[FetchCurrentMoveIndex(mon)];
+        }
+        /// <summary>
+        /// Gets the index of the move currently in place
+        /// </summary>
+        /// <param name="mon">Which mon</param>
+        /// <returns>The index of the move currently in use this turn</returns>
+        int FetchCurrentMoveIndex(PokemonInstance mon)
+        {
+            return mon.ShuffledMoveIndices[mon.NextMovePicker];
         }
         /// <summary>
         /// Returns the next update time for the instance, normally given by the state machine
@@ -327,11 +338,6 @@ namespace GameSimulator
                     if (instance.Sm.StateCounter <= 0) // Time to go to prep stage!
                     {
                         // Time to switch into prep state, with the mon charging a move and all that
-                        PokemonInstance mon = (PokemonInstance)instance;
-                        if (mon.NextMovePicker >= mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
-                        {
-                            RefreshMonMoves(mon);
-                        }
                         EnterNewState(instance, InstanceState.PREPARATION);
                     }
                     break;
@@ -341,7 +347,24 @@ namespace GameSimulator
                     {
                         // TODO EOT effects
                         PokemonInstance mon = (PokemonInstance)instance;
-                        mon.NextMovePicker++;
+                        mon.MoveUses[FetchCurrentMoveIndex(mon)]--; // Remove one use from this move
+                        // Find next move to attempt
+                        if (mon.MoveUses.Any(u => u != 0))
+                        {
+                            do
+                            {
+                                mon.NextMovePicker++;
+                                if (mon.NextMovePicker >= mon.ShuffledMoveIndices.Count) // If already cycled, then need to start all over
+                                {
+                                    RefreshMonMoves(mon);
+                                }
+                            }
+                            while (mon.MoveUses[FetchCurrentMoveIndex(mon)] == 0); // Continue trying to find move that can be used
+                        }
+                        else
+                        {
+                            DebugPermanentBreakpoint("A mon ran out of uses in all its moves?!");
+                        }
                         EnterNewState(instance, InstanceState.START_PHASE);
                     }
                     break;
@@ -365,6 +388,7 @@ namespace GameSimulator
                         }
                         else // Otherwise just continue waiting for the opportunity
                         {
+                            DebugPermanentBreakpoint("A mon is ready to use a move but not yet in place!");
                             instance.Sm.StateCounter -= updateDelta;
                             if (instance.Sm.StateCounter <= 0) // Meaning the move reached a timeout and mon lost the window for targeting
                             {
