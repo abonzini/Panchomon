@@ -13,6 +13,7 @@
         public double Weight = 0.0f;
         public double Height = 0.0f;
         public HashSet<Move> Moveset = new HashSet<Move>();
+        public HashSet<Move> SignatureMoves = new HashSet<Move>();
         public HashSet<Ability> Abilities = new HashSet<Ability>();
         public string ImageUrl = "";
         public override string ToString()

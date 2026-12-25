@@ -73,7 +73,11 @@ namespace Gameplay.GameplayElementsContainer
         /// <param name="tryEnforceMoves">Moves that will try to enforce into the mon unless there's absolutely better option, in that order exactly</param>
         public static void RollPokemonMoves(PokemonEntity mon, Random rng, Move[] tryEnforceMoves = null)
         {
-            int sigMoves = 0;
+            Move chosenSignatureMove = GeneralUtilities.GetRandomPick([.. mon.Species.SignatureMoves], rng); // Choose a random sig move
+            if (chosenSignatureMove != null && tryEnforceMoves.Contains(chosenSignatureMove)) // If move was already going to be present anyway, don't do anything with this
+            {
+                chosenSignatureMove = null;
+            }
             double monHighestStat = Math.Max(mon.Species.Stats[(int)MonStat.ATK], mon.Species.Stats[(int)MonStat.SPATK]); // Get whichever is the highest atk
             tryEnforceMoves ??= [null, null, null]; // No enforced moves
             mon.Moves = [null, null, null]; // Clear the mon's move list
@@ -86,12 +90,6 @@ namespace Gameplay.GameplayElementsContainer
                     double moveStat = (move.Category == MoveCategory.PHYSICAL) ? mon.Species.Stats[(int)MonStat.ATK] : mon.Species.Stats[(int)MonStat.SPATK];
                     moveScore *= moveStat / monHighestStat;
                 }
-                if (move.SelfBoostOffStat != null) // A self boosting move e.g. swords dance, need to only allow these if useful...
-                {
-                    // Logic is, if moves self boost is ATK/SPATK but then I have no damage-formula based attack that uses, this boosting move is useless
-                    if (move.SelfBoostOffStat == MonStat.ATK && !mon.Moves.Any(m => m != null && m.Category == MoveCategory.PHYSICAL && m.EffectType == EffectType.DAMAGE_FORMULA)) moveScore *= 0;
-                    if (move.SelfBoostOffStat == MonStat.SPATK && !mon.Moves.Any(m => m != null && m.Category == MoveCategory.SPECIAL && m.EffectType == EffectType.DAMAGE_FORMULA)) moveScore *= 0;
-                }
                 return moveScore;
             }
             List<Move> availableMoves = [.. mon.Species.Moveset];
@@ -99,10 +97,11 @@ namespace Gameplay.GameplayElementsContainer
             List<Move> filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS && m.EffectType == EffectType.DAMAGE_FORMULA && mon.Species.Types.Contains(m.Type))]; // Try get good old stab
             if (filteredMoves.Count == 0) filteredMoves = [.. availableMoves.Where(m => m.Category != MoveCategory.STATUS)]; // ok then narrow the search to any damaging move
             if (filteredMoves.Count == 0) filteredMoves = availableMoves; // Ok whatever give me anything then
-            if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Filter to look for signature moves (moves that are learned by very few species, will add here)
+            // Check if sig move is here, get it if so
+            if (chosenSignatureMove != null && filteredMoves.Contains(chosenSignatureMove)) // If sig move is here, use it instead
             {
-                filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
-                sigMoves++;
+                filteredMoves = [chosenSignatureMove];
+                chosenSignatureMove = null;
             }
             if (tryEnforceMoves[0] != null && filteredMoves.Contains(tryEnforceMoves[0])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
             {
@@ -116,13 +115,13 @@ namespace Gameplay.GameplayElementsContainer
             for (int i = 1; i < mon.Moves.Length; i++)
             {
                 filteredMoves = [.. availableMoves];
+                if (chosenSignatureMove != null && filteredMoves.Contains(chosenSignatureMove)) // If sig move is here, use it instead
+                {
+                    filteredMoves = [chosenSignatureMove];
+                    chosenSignatureMove = null;
+                }
                 if (filteredMoves.Count > 0)
                 {
-                    if (sigMoves < MIN_N_SIG_MOVES && filteredMoves.Any(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)) // Continue searching for signature moves
-                    {
-                        filteredMoves = [.. filteredMoves.Where(m => m.SpeciesLearned <= SIGNATURE_MOVE_MAX_USERS)];
-                        sigMoves++;
-                    }
                     if (tryEnforceMoves[i] != null && filteredMoves.Contains(tryEnforceMoves[i])) // Check if move enforced in this slot is still usable and there's no priority elsewhere
                     {
                         filteredMoves = [tryEnforceMoves[i]];

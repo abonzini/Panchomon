@@ -140,15 +140,12 @@ namespace GameSimulator
                         }
                         else if (allies.Contains(instance) && instance != caster)
                         {
-                            if (bpApplied < 0) // meaning it's healing?! Heal my mon friend, but calculate effectiveness as the % of BP added (e.g. to make pollen puff competitive)
-                            {
-                                PokemonInstance mon = (PokemonInstance)instance;
-                                bpApplied = (1 - mon.HpPercent) / bpApplied; // E.g. a mon at 25% HP will receive a good amount of healing from this
-                                bpApplied = Math.Clamp(bpApplied, -1, 0); // Can't overheal or heal full life unfort
-                            }
                             dmg -= bpApplied;
                         }
-                        else { } // Objects don't count for damage. Caster can't damage itself with a move
+                        else
+                        {
+                            // Objects don't count for damage. Caster can't damage itself with a move
+                        }
                         return dmg;
                     }
                     double cummulativeBp = 0;

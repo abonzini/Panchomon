@@ -90,7 +90,8 @@ namespace Gameplay.GameplayElementsContainer
                 const int ABILITIES_FIELD = 13;
                 const int PREEVO_FIELD = 14;
                 const int ALTERNATE_OF_FIELD = 15;
-                const int IMAGE_URL_FIELD = 16;
+                const int SIGNATURE_MOVES_FIELD = 16;
+                const int IMAGE_URL_FIELD = 17;
                 string nextPokemonName = fields[NAME_FIELD];
                 PokemonSpecies thePokemon = Dex[nextPokemonName];
                 thePokemon.Name = nextPokemonName;
@@ -141,9 +142,24 @@ namespace Gameplay.GameplayElementsContainer
                 }
                 // Image Url
                 thePokemon.ImageUrl = fields[IMAGE_URL_FIELD].Trim();
+                // Signature moves
+                string sigMovesField = fields[SIGNATURE_MOVES_FIELD];
+                if (!string.IsNullOrEmpty(sigMovesField))
+                {
+                    foreach (string sigMove in sigMovesField.Split("/"))
+                    {
+                        if (Moves.TryGetValue(sigMove.Trim(), out Move move))
+                        {
+                            thePokemon.SignatureMoves.Add(move);
+                        }
+                        else
+                        {
+                            // TODO: Make it throw an exception for a missing signature move that SHOULD be here
+                        }
+                    }
+                }
             }
             // Next step, process the learnset
-            Dictionary<Move, HashSet<PokemonSpecies>> auxMoveSpeciesCounter = new Dictionary<Move, HashSet<PokemonSpecies>>(); // Aux to determine signature moves
             string[] learnsetLines = learnsetCsv.Split('\n');
             Dictionary<string, PokemonSpecies> pokemonToCalculateStill = Dex.ToDictionary(e => e.Key, e => e.Value);
             foreach (string learnsetLine in learnsetLines) // This one doesnt have labels
@@ -175,22 +191,10 @@ namespace Gameplay.GameplayElementsContainer
                         else
                         {
                             thePokemon.Moveset.Add(move);
-                            // Also make it clear the move can be learned by these species
-                            if (!auxMoveSpeciesCounter.TryGetValue(move, out HashSet<PokemonSpecies> species))
-                            {
-                                species = new HashSet<PokemonSpecies>();
-                                auxMoveSpeciesCounter[move] = species;
-                            }
-                            species.Add(speciesRoot);
                         }
                     }
                 }
                 pokemonToCalculateStill.Remove(pokemonName);
-            }
-            // Next step, all learnsets calculated, determine which are signature moves
-            foreach (KeyValuePair<Move, HashSet<PokemonSpecies>> kvp in auxMoveSpeciesCounter)
-            {
-                kvp.Key.SpeciesLearned = kvp.Value.Count;
             }
             // Megas don't need movesets as they're not obtained or instantiated in the same ways as other mons
             foreach (string mega in pokemonToCalculateStill.Keys.Where(n => n.Contains("-Mega")))

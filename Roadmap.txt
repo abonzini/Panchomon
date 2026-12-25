@@ -105,30 +105,47 @@ TODO:
 
 - Later developments if succesful:
     - Protect style attacks
+        - Baneful Bunker
         - Burning Bulwark
         - Crafty Shield
         - Detect
+        - King's Shield
         - Silk trap
         - Spiky Shield
         - Protect
         - Quick Guard
-    - Barrier style attacks, dealing with interfaces between tiles
+        - Wide Guard
+    - Barrier/room style attacks, dealing with interfaces between tiles
         - Aurora Veil
+        - Barrier
         - Brick break
+        - Magic Room
+        - Light Screen
         - Mat Block
+        - Psychic Fangs (the other effect)
+        - Reflect
+        - Trick Room
+        - Wonder Room
     - Terrain moves dealing with chunks of tiles
         - Electric Terrain
+        - Expanding Force
         - Floral healing (the other effect)
         - Grassy Glide
         - Grassy Terrain
         - Misty Explosion
         - Misty Terrain
+        - Psyblade (the other effect)
+        - Psychic Terrain
         - Rising Voltage
         - Safeguard
+        - Steel Roller
     - Counter type attacks dealing with prep and counter, same for trap moves
         - Beak Blast
         - Comeuppance
         - Counter
+        - Magic Coat
+        - Metal Burst
+        - Mirror Coat
         - Payback
         - Revenge
     - Moves that fuck with priority queue
@@ -142,18 +159,22 @@ TODO:
         - Kowtow Cleave
         - Powder
         - Pursuit
+        - Rest
         - Revival Blessing
         - Shell Trap
         - Sleep Talk
         - Snatch
         - Snore
         - Sucker Punch
+        - Telekinesis
         - Thunderclap
         - Upper Hand
         - Water Pledge
     - Item manipulating moves, like thief, knock off, and stuff that may deal with ground items
         - Acrobatics
+        - Belch
         - Bestow
+        - Corrosive Gas
         - Covet
         - Embargo
         - Fling
@@ -167,9 +188,11 @@ TODO:
         - Switcheroo
         - Teatime
         - Thief
+        - Trick
     - Movement based besides the ones implemented
         - Baton Pass
         - Block
+        - Flip Turn
         - Parting Shot
         - Sky Uppercut
         - U-Turn
@@ -177,6 +200,8 @@ TODO:
     - Self KO moves
         - Explosion
         - Final Gambit
+        - Healing Wish
+        - Lunar Dance
         - Memento
         - Misty Explosion
         - Self-Destruct
@@ -185,9 +210,12 @@ TODO:
         - Camouflage
         - Double Shock
         - Forest's Curse
+        - Magic Powder
         - Reflect Type
+        - Soak
         - Trick-or-Treat
     - Plus/Minus support
+        - Gear Up
         - Magnetic Flux
     - Moves that summon new entities
         - Double Team
@@ -221,12 +249,20 @@ TODO:
         - Flash
         - Focus Energy
         - Foresight
+        - Gastro Acid
+        - Gravity
+        - Guard Split
+        - Guard Swap
         - Grudge
         - Guillotine
+        - Imprison
+        - Instruct
         - Happy Hour
+        - Heal Block
         - Hidden Power
         - Hold Back
         - Hold Hands
+        - Kinesis
         - Laser Focus
         - Lucky Chant
         - Mind Reader
@@ -237,17 +273,26 @@ TODO:
         - Odor Sleuth
         - Pain Split
         - Power Shift
+        - Power Split
+        - Power Swap
+        - Power Trick
+        - Psychic Noise
+        - Psycho Shift
+        - Role Play
         - Sand Attack
         - Secret Power
         - Sheer Cold
         - Simple
         - Sketch (technically does exist)
+        - Skill Swap
+        - Speed Swap
         - Smokescreen
         - Spit Up
         - Splash
         - Stockpile
         - Struggle
         - Swallow
+        - Synchronoise
         - Tailwind
         - Tera Blast
         - Terrain Pulse
